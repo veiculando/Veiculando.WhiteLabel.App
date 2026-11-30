@@ -66,7 +66,8 @@ export function kycStepState(status: KycStatus, index: number): StepState {
       }@else if(status()==='approved'){
         <div class="kyc-state-card success" role="status"><h3>Cadastro liberado</h3><p>Seu cadastro foi aprovado. Você já pode criar campanhas e continuar a compra.</p></div>
       }
-      @if(status()==='approved'){@if(cart.count()){<a class="primary" routerLink="/checkout">Continuar compra</a><a class="secondary" routerLink="/mapa">Explorar inventário</a>}@else{<a class="primary" routerLink="/mapa">Explorar inventário</a>}}@else if(status()==='adjustments_required'){<a class="primary" routerLink="/tipo-conta">Corrigir dados cadastrais</a><a class="secondary" routerLink="/mapa">Explorar inventário</a>}@else{<a class="secondary" routerLink="/mapa">Explorar inventário</a>}
+      <!-- VEI-SUP-65 (temporário): sem atalho para o mapa antes da aprovação, até a Aurum definir a regra de acesso. -->
+      @if(status()==='approved'){@if(cart.count()){<a class="primary" routerLink="/checkout">Continuar compra</a><a class="secondary" routerLink="/mapa">Explorar inventário</a>}@else{<a class="primary" routerLink="/mapa">Explorar inventário</a>}}@else if(status()==='adjustments_required'){<a class="primary" routerLink="/tipo-conta">Corrigir dados cadastrais</a>}
     }
   </section>`,
   styleUrls: ['./onboarding.scss'],

@@ -73,4 +73,18 @@ describe('status do KYC', () => {
     expect(link.getAttribute('href')).toBe('/checkout');
     fixture.destroy();
   });
+
+  it.each(['pending', 'in_review', 'adjustments_required'])('não oferece atalho para o mapa com cadastro %s (VEI-SUP-65)', status => {
+    TestBed.configureTestingModule({
+      imports: [KycStatusPage], providers: [provideRouter([]), { provide: KycService, useValue: {
+        status: () => of({ status, updatedAt: new Date().toISOString() }),
+        documents: () => of([]), uploadDocuments: () => of({ received: [] }),
+      } }],
+    });
+    const fixture = TestBed.createComponent(KycStatusPage);
+    fixture.detectChanges();
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    expect(links.some(a => a.getAttribute('href') === '/mapa')).toBe(false);
+    fixture.destroy();
+  });
 });
