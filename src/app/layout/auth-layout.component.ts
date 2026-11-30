@@ -1,20 +1,21 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
 import { BrandingService } from '../core/branding/branding.service';
 import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-auth-layout',
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-shell">
       <section class="auth-shell__story" aria-label="Sobre a plataforma">
-        <a routerLink="/mapa" class="brand">
+        <!-- VEI-SUP-65 (temporário): logo sem link para o mapa durante o cadastro, até a Aurum definir a regra de acesso. -->
+        <div class="brand">
           @if (brand(); as currentBrand) {
             <img [src]="currentBrand.logoUrl" [alt]="currentBrand.nomeExibicao" />
           }
-        </a>
+        </div>
         <div class="story-copy">
           <p class="kicker">Plataforma de mídia OOH</p>
           <h1>Sua marca no <em>espaço que</em> importa.</h1>
