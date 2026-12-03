@@ -113,5 +113,7 @@ describe('salvar simulação no checkout', () => {
     const checkout = TestBed.inject(CheckoutService) as unknown as { saveSimulation: ReturnType<typeof vi.fn> };
     expect(checkout.saveSimulation).toHaveBeenCalledWith(expect.any(Array), 5, 'P2');
     expect(navigate).toHaveBeenCalledWith(['/pedidos/sucesso'], { state: { order: expect.objectContaining({ simulation: true }) } });
+    // VEI-RD-183a: o carrinho fica para fechar o pedido com as mesmas peças.
+    expect(page.cart.count()).toBeGreaterThan(0);
   });
 });
