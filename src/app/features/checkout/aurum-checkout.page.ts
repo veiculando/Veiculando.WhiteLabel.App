@@ -139,7 +139,7 @@ export class AurumCheckoutPage {
     const campaignId=this.campaignId();const periodCode=this.periodCode();
     if(!this.canSaveSimulation()||!campaignId||!periodCode)return;
     this.savingSimulation.set(true);this.error.set('');
-    this.checkout.saveSimulation(this.cart.items(),campaignId,periodCode).pipe(finalize(()=>this.savingSimulation.set(false))).subscribe({next:(order:OrderConfirmation)=>{this.cart.clear();void this.router.navigate(['/pedidos/sucesso'],{state:{order}});},error:(e:{error?:{message?:string}})=>this.error.set(e?.error?.message||'Não foi possível salvar a simulação. Tente novamente.')});
+    this.checkout.saveSimulation(this.cart.items(),campaignId,periodCode).pipe(finalize(()=>this.savingSimulation.set(false))).subscribe({next:(order:OrderConfirmation)=>{/* VEI-RD-183a: o carrinho fica, para fechar o pedido com as mesmas peças depois. */void this.router.navigate(['/pedidos/sucesso'],{state:{order}});},error:(e:{error?:{message?:string}})=>this.error.set(e?.error?.message||'Não foi possível salvar a simulação. Tente novamente.')});
   }
   placeOrder(){
     const quote=this.quote();if(!quote||!this.accepted()||!this.canSubmit()||this.loading()||!this.cart.count())return;
