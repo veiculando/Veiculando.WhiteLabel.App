@@ -89,6 +89,11 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
                                   {{ aprovando() === row.codigo ? 'Aprovando…' : 'Aprovar pedido' }}
                                 </button>
                               }
+                              @for (pi of row.pedidosInsercao ?? []; track pi) {
+                                <button type="button" [disabled]="baixandoPi() === pi" [attr.aria-label]="'Baixar PI ' + pi" (click)="baixarPi(item.codigo, pi)">
+                                  {{ baixandoPi() === pi ? 'Gerando PDF…' : 'Baixar PI' }}
+                                </button>
+                              }
                               @if (row.simulacao) { <button type="button" disabled>Excluir simulação</button> }
                             </td>
                           </tr>
@@ -127,6 +132,7 @@ export class CampaignDetailPage {
   readonly error = signal('');
   readonly editOpen = signal(false);
   readonly aprovando = signal<string | null>(null);
+  readonly baixandoPi = signal<string | null>(null);
   readonly aviso = signal('');
   readonly erroAprovar = signal('');
   readonly tab = signal('Pedidos');
@@ -158,6 +164,27 @@ export class CampaignDetailPage {
       error: err => {
         this.aprovando.set(null);
         this.erroAprovar.set(mensagensDoServidor(err, 'Não foi possível aprovar o pedido.')[0]);
+      },
+    });
+  }
+
+  /** VEI-RD-190: baixa o PDF do PI pelo BFF (blob, porque a chamada leva o token da sessão). */
+  baixarPi(campanha: string, pi: string) {
+    this.baixandoPi.set(pi);
+    this.erroAprovar.set('');
+    this.api.piPdf(campanha, pi).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${pi}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url));
+        this.baixandoPi.set(null);
+      },
+      error: err => {
+        this.baixandoPi.set(null);
+        this.erroAprovar.set(mensagensDoServidor(err, 'Não foi possível baixar o PI.')[0]);
       },
     });
   }

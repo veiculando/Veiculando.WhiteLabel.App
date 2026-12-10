@@ -51,6 +51,12 @@ export class CampaignsService {
       { params: new HttpParams().set('filtro', filtro), responseType: 'blob' });
   }
 
+  /** VEI-RD-190: PDF do pedido de inserção, o mesmo que a exibidora baixa no painel. */
+  piPdf(codigo: string, pi: string) {
+    return this.http.get(`${this.base}/${encodeURIComponent(codigo)}/pis/${encodeURIComponent(pi)}/pdf`,
+      { responseType: 'blob' });
+  }
+
   /** Aba Arte Final (VEI-RD-166). */
   art(codigo: string) {
     return this.http.get<CampaignArt>(this.artUrl(codigo));

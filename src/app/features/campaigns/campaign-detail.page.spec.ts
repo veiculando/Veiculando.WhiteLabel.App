@@ -79,3 +79,42 @@ describe('Detalhe da campanha: aprovar pedido (VEI-SUP-60)', () => {
     expect(el.textContent).toContain('Este pedido não pode mais ser aprovado.');
   });
 });
+
+describe('Detalhe da campanha: baixar PI (VEI-RD-190)', () => {
+  afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
+  const botaoPi = (el: HTMLElement) =>
+    [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Baixar PI')) as HTMLButtonElement | undefined;
+
+  it('baixa o PDF do PI do pedido aprovado', () => {
+    const blob = new Blob(['%PDF'], { type: 'application/pdf' });
+    const piPdf = vi.fn().mockReturnValue(of(blob));
+    const createUrl = vi.fn().mockReturnValue('blob:pi');
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const aprovado = pedido({ status: 'Aprovado', podeAprovar: false, pedidosInsercao: ['UMC-5DFE-F39C_PI-AUR-319'] });
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of(campanha([aprovado]))), piPdf });
+
+    botaoPi(fixture.nativeElement)!.click();
+
+    expect(piPdf).toHaveBeenCalledWith('UMC-5DFE', 'UMC-5DFE-F39C_PI-AUR-319');
+    expect(createUrl).toHaveBeenCalledWith(blob);
+    expect(click).toHaveBeenCalled();
+  });
+
+  it('não mostra o botão enquanto o pedido não tem PI', () => {
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of(campanha([pedido()]))) });
+    expect(botaoPi(fixture.nativeElement)).toBeUndefined();
+  });
+
+  it('mostra a mensagem do servidor quando o PDF falha', () => {
+    const piPdf = vi.fn().mockReturnValue(throwError(() => ({ status: 502, error: { message: 'Não foi possível gerar o PDF deste pedido agora. Tente novamente.' } })));
+    const aprovado = pedido({ status: 'Aprovado', podeAprovar: false, pedidosInsercao: ['PI-1'] });
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of(campanha([aprovado]))), piPdf });
+    const el: HTMLElement = fixture.nativeElement;
+
+    botaoPi(el)!.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Não foi possível gerar o PDF deste pedido agora.');
+  });
+});
