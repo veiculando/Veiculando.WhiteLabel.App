@@ -32,6 +32,8 @@ export interface CampaignOrderRow {
   simulacao: boolean;
   /** VEI-SUP-60: a exibidora confirmou e falta a agência aprovar (gera o PI). */
   podeAprovar?: boolean;
+  /** VEI-RD-190: códigos dos PIs desta exibidora gerados para o pedido. */
+  pedidosInsercao?: string[];
   pecas: number;
   valor: number;
 }
