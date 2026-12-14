@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { computed, ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdvertiserAuthService } from '../core/auth/advertiser-auth.service';
 import { BrandingService } from '../core/branding/branding.service';
@@ -16,7 +16,7 @@ import { CartService } from '../core/cart/cart.service';
       <nav id="mobile-navigation" [class.is-open]="menuOpen()" aria-label="Navegação principal">
         <a routerLink="/mapa" routerLinkActive="is-active" (click)="menuOpen.set(false)">Explorar mapa</a>
         @if (auth.user()) { <a routerLink="/kyc-status" routerLinkActive="is-active" (click)="menuOpen.set(false)">Cadastro e KYC</a> }
-        <a href="mailto:suporte@veiculando.com.br">Suporte</a>
+        @if (supportUrl(); as url) { <a [href]="url" target="_blank" rel="noopener">Suporte</a> }
         @if (auth.user()) { <button class="mobile-logout" type="button" (click)="auth.logout()">Sair</button> }
       </nav>
       <div class="topbar__actions">
@@ -40,6 +40,11 @@ import { CartService } from '../core/cart/cart.service';
 })
 export class AppShellComponent {
   readonly brand = inject(BrandingService).branding;
+  /** VEI-SUP-82: Suporte abre o WhatsApp da exibidora; sem número configurado, o item não aparece. */
+  readonly supportUrl = computed(() => {
+    const whatsapp = this.brand()?.whatsapp;
+    return whatsapp ? `https://wa.me/${whatsapp}` : null;
+  });
   readonly cart = inject(CartService);
   readonly auth = inject(AdvertiserAuthService);
   readonly menuOpen = signal(false);

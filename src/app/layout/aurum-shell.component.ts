@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
+import { computed, ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdvertiserAuthService } from '../core/auth/advertiser-auth.service';
 import { BrandingService } from '../core/branding/branding.service';
@@ -20,7 +20,7 @@ import { CarteiraService } from '../core/carteira/carteira.service';
         <a routerLink="/mapa" routerLinkActive="is-active" (click)="closePanels()">Início</a>
         @if (carteira()) { <a routerLink="/meus-clientes" routerLinkActive="is-active" (click)="closePanels()">Meus clientes</a> }
         @if (auth.user() || carteira()) { <a routerLink="/anunciante/campanhas" routerLinkActive="is-active" (click)="closePanels()">Campanhas</a> }
-        <a href="mailto:suporte@veiculando.com.br">Suporte</a>
+        @if (supportUrl(); as url) { <a [href]="url" target="_blank" rel="noopener" (click)="closePanels()">Suporte</a> }
       </nav>
       <div class="topbar__actions">
         <button class="cart-button" type="button" [attr.aria-label]="'Abrir carrinho com ' + cart.count() + ' itens'" [attr.aria-expanded]="cartOpen()" (click)="toggleCart()"><span class="cart-icon" aria-hidden="true">▱</span><span class="cart-label">Carrinho</span><b>{{ cart.count() }}</b></button>
@@ -68,6 +68,11 @@ import { CarteiraService } from '../core/carteira/carteira.service';
 })
 export class AppShellComponent {
   readonly brand = inject(BrandingService).branding;
+  /** VEI-SUP-82: Suporte abre o WhatsApp da exibidora; sem número configurado, o item não aparece. */
+  readonly supportUrl = computed(() => {
+    const whatsapp = this.brand()?.whatsapp;
+    return whatsapp ? `https://wa.me/${whatsapp}` : null;
+  });
   readonly cart = inject(CartService);
   readonly auth = inject(AdvertiserAuthService);
   /** Recalculado a cada render: a marca muda com o login/logout. */
