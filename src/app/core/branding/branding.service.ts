@@ -15,6 +15,8 @@ export interface BrandingPublico {
   footerText?: string;
   seoTitle?: string;
   seoDescription?: string;
+  /** WhatsApp de suporte da exibidora, só dígitos com DDI (VEI-SUP-82). */
+  whatsapp?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -68,7 +70,12 @@ export class BrandingService {
       footerText: this.optional(value, 'footerText'),
       seoTitle: this.optional(value, 'seoTitle'),
       seoDescription: this.optional(value, 'seoDescription'),
+      whatsapp: this.safeWhatsapp(this.optional(value, 'whatsapp')),
     };
+  }
+
+  private safeWhatsapp(value: string | undefined): string | undefined {
+    return value && /^\d{12,13}$/.test(value) ? value : undefined;
   }
 
   private required(value: Record<string, unknown>, field: string): string {
