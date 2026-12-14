@@ -23,6 +23,16 @@ export interface CampaignSummary {
   pedidosPendentes: number;
 }
 
+/** Ponto reservado num pedido (VEI-SUP-79). */
+export interface CampaignOrderItem {
+  codigo: string;
+  suporte: string | null;
+  endereco: string | null;
+  bairro: string | null;
+  referencia: string | null;
+  valor: number;
+}
+
 export interface CampaignOrderRow {
   estado: string;
   cidade: string;
@@ -34,6 +44,8 @@ export interface CampaignOrderRow {
   podeAprovar?: boolean;
   /** VEI-RD-190: códigos dos PIs desta exibidora gerados para o pedido. */
   pedidosInsercao?: string[];
+  /** VEI-SUP-79: pontos reservados no pedido. */
+  itens?: CampaignOrderItem[];
   pecas: number;
   valor: number;
 }

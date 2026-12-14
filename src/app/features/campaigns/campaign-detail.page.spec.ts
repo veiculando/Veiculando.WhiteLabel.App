@@ -118,3 +118,28 @@ describe('Detalhe da campanha: baixar PI (VEI-RD-190)', () => {
     expect(el.textContent).toContain('Não foi possível gerar o PDF deste pedido agora.');
   });
 });
+
+describe('Detalhe da campanha: pontos reservados (VEI-SUP-79)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('lista o endereço de cada ponto do pedido', () => {
+    const itens = [
+      { codigo: 'MOCAUR101_1_3', suporte: 'Outdoor', endereco: 'ROD. MOGI DUTRA, KM 0,5', bairro: 'PONTE GRANDE', referencia: 'Entrada principal', valor: 5697.65 },
+      { codigo: 'MOCAUR104_1_2', suporte: 'Outdoor', endereco: null, bairro: null, referencia: null, valor: 4382.81 },
+    ];
+    const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(campanha([pedido({ itens })]))) }).nativeElement;
+    const pontos = [...el.querySelectorAll('.pontos li')].map(li => li.textContent ?? '');
+
+    expect(pontos).toHaveLength(2);
+    expect(pontos[0]).toContain('ROD. MOGI DUTRA, KM 0,5');
+    expect(pontos[0]).toContain('PONTE GRANDE · Entrada principal · Outdoor · MOCAUR101_1_3');
+    expect(pontos[0]).toContain('5.697,65');
+    expect(pontos[1]).toContain('Endereço não informado');
+    expect(pontos[1]).toContain('Outdoor · MOCAUR104_1_2');
+  });
+
+  it('não mostra a seção quando o servidor ainda não devolve os pontos', () => {
+    const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(campanha([pedido()]))) }).nativeElement;
+    expect(el.querySelector('.pontos')).toBeNull();
+  });
+});
