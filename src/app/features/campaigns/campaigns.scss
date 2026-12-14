@@ -24,6 +24,9 @@ input, select { border: 1px solid var(--border); border-radius: 8px; padding: 8p
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
 td small { display: block; color: #666; }
+.pontos ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.pontos li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; background: var(--white); border-radius: 8px; margin-bottom: 6px; }
+.pontos li span { white-space: nowrap; }
 .money, .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .money p, .counts p { background: var(--white); border-radius: 12px; padding: 12px; margin: 0; }
 .money strong { font-size: 20px; }

@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CAMPAIGN_STATUS_LABEL, CampaignDetail, CampaignOrderRow, CampaignStatus, mensagensDoServidor } from './campaign.models';
+import { CAMPAIGN_STATUS_LABEL, CampaignDetail, CampaignOrderItem, CampaignOrderRow, CampaignStatus, mensagensDoServidor } from './campaign.models';
 import { CampaignFormComponent } from './campaign-form.component';
 import { CampaignArtComponent } from './campaign-art.component';
 import { CampaignProductionComponent } from './campaign-production.component';
@@ -97,6 +97,28 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
                               @if (row.simulacao) { <button type="button" disabled>Excluir simulação</button> }
                             </td>
                           </tr>
+                          @if (row.itens; as pontos) {
+                            @if (pontos.length) {
+                              <tr class="pontos">
+                                <td colspan="6">
+                                  <details open>
+                                    <summary>Pontos reservados ({{ pontos.length }})</summary>
+                                    <ul [attr.aria-label]="'Pontos reservados no pedido ' + row.codigo">
+                                      @for (ponto of pontos; track $index) {
+                                        <li>
+                                          <div>
+                                            <strong>{{ ponto.endereco ?? 'Endereço não informado' }}</strong>
+                                            <small>{{ descricaoPonto(ponto) }}</small>
+                                          </div>
+                                          <span>{{ ponto.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span>
+                                        </li>
+                                      }
+                                    </ul>
+                                  </details>
+                                </td>
+                              </tr>
+                            }
+                          }
                         }
                       </tbody>
                     </table>
@@ -139,6 +161,9 @@ export class CampaignDetailPage {
   readonly tabs = ['Pedidos', 'Arte Final', 'Produção', 'Checking', 'Financeiro'];
   readonly label = (status: CampaignStatus) => CAMPAIGN_STATUS_LABEL[status] ?? status;
   readonly grupos = () => agruparPedidos(this.campaign()?.pedidos ?? []);
+  /** VEI-SUP-79: bairro, referência, suporte e código, sem os que vierem vazios. */
+  readonly descricaoPonto = (ponto: CampaignOrderItem) =>
+    [ponto.bairro, ponto.referencia, ponto.suporte, ponto.codigo].filter(Boolean).join(' · ');
   readonly voltarParams = () => this.campaign() ? { clienteId: this.campaign()!.anunciante.id } : {};
   readonly counters = (item: CampaignDetail) => [
     { label: 'Total de peças', value: item.totalPecas },
