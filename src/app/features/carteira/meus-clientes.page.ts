@@ -8,12 +8,20 @@ import {
   CadastroCliente, CarteiraDocumentoTipo, CarteiraItem, CarteiraService, statusCarteira,
 } from '../../core/carteira/carteira.service';
 import { CepService } from '../../core/forms/cep.service';
-import { exactDigits, formatBrazilianPhone, formatCep, formatCnpj, onlyDigits } from '../../core/forms/brazilian-fields';
+import { exactDigits, formatBrazilianPhone, formatCep, formatCnpj, formatCpf, onlyDigits } from '../../core/forms/brazilian-fields';
 
 const documentos: Array<{ tipo: CarteiraDocumentoTipo; rotulo: string }> = [
   { tipo: 'corporate', rotulo: 'Contrato social' },
   { tipo: 'representative', rotulo: 'Documento do responsável' },
 ];
+
+/** VEI-SUP-78: pessoa física não tem contrato social; basta o documento com foto do titular. */
+const documentosPf: Array<{ tipo: CarteiraDocumentoTipo; rotulo: string }> = [
+  { tipo: 'representative', rotulo: 'Documento com foto do titular (RG ou CNH)' },
+];
+
+/** Cliente pessoa física: documento com 11 dígitos (CPF). */
+export const pessoaFisica = (documento?: string | null) => onlyDigits(documento ?? '').length === 11;
 
 /** Mensagem do BFF, ou o texto padrão. O 409 de CNPJ repetido já diz quem é a responsável. */
 export function mensagemErro(erro: unknown, padrao: string): string {
@@ -51,11 +59,20 @@ export const editavel = (item: CarteiraItem) => item.status === 'Rascunho' || it
       @if (formAberto()) {
         <form class="card" [formGroup]="form" (ngSubmit)="cadastrar()">
           <h2>Novo cliente</h2>
-          <p class="hint">Se o CNPJ já for cliente da exibidora, informe só o CNPJ: o pedido vira uma solicitação de carteira.</p>
+          <div class="tipo-pessoa" role="radiogroup" aria-label="Tipo de cliente">
+            <label><input type="radio" name="tipoPessoa" [checked]="tipo() === 'pj'" (change)="trocarTipo('pj')" /> Pessoa jurídica (CNPJ)</label>
+            <label><input type="radio" name="tipoPessoa" [checked]="tipo() === 'pf'" (change)="trocarTipo('pf')" /> Pessoa física (CPF)</label>
+          </div>
+          <p class="hint">Se o {{ tipo() === 'pf' ? 'CPF' : 'CNPJ' }} já for cliente da exibidora, informe só ele: o pedido vira uma solicitação de carteira.</p>
           <div class="form-grid">
-            <label class="full">CNPJ<input formControlName="cnpj" inputmode="numeric" (input)="mascara('cnpj', formatCnpj)" /></label>
-            <label>Nome fantasia<input formControlName="nomeFantasia" /></label>
-            <label>Razão social<input formControlName="razaoSocial" /></label>
+            @if (tipo() === 'pf') {
+              <label class="full">CPF<input formControlName="cnpj" inputmode="numeric" (input)="mascara('cnpj', formatCpf)" /></label>
+              <label class="full">Nome completo<input formControlName="razaoSocial" autocomplete="name" /></label>
+            } @else {
+              <label class="full">CNPJ<input formControlName="cnpj" inputmode="numeric" (input)="mascara('cnpj', formatCnpj)" /></label>
+              <label>Nome fantasia<input formControlName="nomeFantasia" /></label>
+              <label>Razão social<input formControlName="razaoSocial" /></label>
+            }
             <label>Telefone<input formControlName="telefone" inputmode="tel" (input)="mascara('telefone', formatBrazilianPhone)" /></label>
             <label>CEP<input formControlName="cep" inputmode="numeric" (input)="mascara('cep', formatCep)" (blur)="buscarCep()" /></label>
             <label class="full">Logradouro<input formControlName="logradouro" /></label>
@@ -64,7 +81,7 @@ export const editavel = (item: CarteiraItem) => item.status === 'Rascunho' || it
             <label>Bairro<input formControlName="bairro" /></label>
             <label>Cidade<input formControlName="cidade" /></label>
             <label>UF<input formControlName="uf" maxlength="2" /></label>
-            <label>Inscrição estadual (opcional)<input formControlName="inscricaoEstadual" /></label>
+            @if (tipo() === 'pj') { <label>Inscrição estadual (opcional)<input formControlName="inscricaoEstadual" /></label> }
           </div>
           <div class="actions">
             <button type="button" class="secondary" (click)="formAberto.set(false)">Cancelar</button>
@@ -90,7 +107,7 @@ export const editavel = (item: CarteiraItem) => item.status === 'Rascunho' || it
           }
           @if (editavel(item)) {
             <div class="docs">
-              @for (doc of documentos; track doc.tipo) {
+              @for (doc of documentosDe(item); track doc.tipo) {
                 <label class="doc">{{ doc.rotulo }}
                   <span>{{ anexado(item, doc.tipo) ?? 'Nenhum arquivo' }}</span>
                   <input type="file" accept="application/pdf,image/png,image/jpeg" (change)="escolher(item.id, doc.tipo, $event)" />
@@ -121,6 +138,8 @@ export class MeusClientesPage implements OnInit {
   readonly documentos = documentos;
   readonly editavel = editavel;
   readonly formatCnpj = formatCnpj;
+  readonly formatCpf = formatCpf;
+  readonly tipo = signal<'pj' | 'pf'>('pj');
   readonly formatCep = formatCep;
   readonly formatBrazilianPhone = formatBrazilianPhone;
 
@@ -152,7 +171,18 @@ export class MeusClientesPage implements OnInit {
     });
   }
 
-  abrirForm(): void { this.form.reset(); this.erro.set(''); this.aviso.set(''); this.formAberto.set(true); }
+  abrirForm(): void { this.form.reset(); this.trocarTipo('pj'); this.erro.set(''); this.aviso.set(''); this.formAberto.set(true); }
+
+  /** VEI-SUP-78: alterna CNPJ/CPF; o documento digitado deixa de valer ao trocar. */
+  trocarTipo(tipo: 'pj' | 'pf'): void {
+    this.tipo.set(tipo);
+    const doc = this.form.controls.cnpj;
+    doc.setValidators([Validators.required, exactDigits([tipo === 'pf' ? 11 : 14])]);
+    doc.setValue('');
+    if (tipo === 'pf') this.form.patchValue({ nomeFantasia: '', inscricaoEstadual: '' });
+  }
+
+  documentosDe(item: CarteiraItem) { return pessoaFisica(item.cnpj) ? documentosPf : documentos; }
 
   mascara(campo: 'cnpj' | 'cep' | 'telefone', formatar: (v: string) => string): void {
     const control = this.form.controls[campo];
@@ -172,7 +202,7 @@ export class MeusClientesPage implements OnInit {
     if (this.form.controls.cnpj.invalid) return;
     const v = this.form.getRawValue();
     const dados: CadastroCliente = {
-      ...v, cnpj: onlyDigits(v.cnpj), telefone: onlyDigits(v.telefone), cep: onlyDigits(v.cep), uf: v.uf.trim().toUpperCase(),
+      ...v, ...(this.tipo() === 'pf' ? { nomeFantasia: v.razaoSocial, inscricaoEstadual: '' } : {}), cnpj: onlyDigits(v.cnpj), telefone: onlyDigits(v.telefone), cep: onlyDigits(v.cep), uf: v.uf.trim().toUpperCase(),
     };
     this.salvando.set(true);
     this.erro.set('');
@@ -245,5 +275,8 @@ export class MeusClientesPage implements OnInit {
   }
 
   rotulo(item: CarteiraItem): string { return statusCarteira[item.status] ?? item.status; }
-  cnpj(valor?: string | null): string { return valor ? formatCnpj(valor) : 'CNPJ não informado'; }
+  cnpj(valor?: string | null): string {
+    if (!valor) return 'Documento não informado';
+    return pessoaFisica(valor) ? `CPF ${formatCpf(valor)}` : formatCnpj(valor);
+  }
 }

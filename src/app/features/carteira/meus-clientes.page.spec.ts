@@ -93,3 +93,39 @@ describe('Meus clientes (VEI-RD-157e)', () => {
   });
 });
 
+
+describe('Cliente pessoa física na carteira (VEI-SUP-78)', () => {
+  afterEach(() => { localStorage.clear(); TestBed.resetTestingModule(); });
+
+  it('cadastra PF com CPF e nome completo, sem nome fantasia nem inscrição', () => {
+    const cadastrar = vi.fn().mockReturnValue(of({ id: 'c2', clienteId: 2, status: 'Rascunho', origem: 'Cadastro', documentosDispensaveis: false }));
+    const page = montar({ cadastrar }).componentInstance;
+    page.abrirForm();
+    page.trocarTipo('pf');
+    page.form.patchValue({ cnpj: '529.982.247-25', razaoSocial: 'Ana Souza', telefone: '(11) 94477-4353', uf: 'sp' });
+    expect(page.form.controls.cnpj.valid).toBe(true);
+    page.cadastrar();
+    expect(cadastrar).toHaveBeenCalledWith(expect.objectContaining({
+      cnpj: '52998224725', razaoSocial: 'Ana Souza', nomeFantasia: 'Ana Souza', inscricaoEstadual: '',
+    }));
+  });
+
+  it('valida 11 dígitos em PF e 14 em PJ', () => {
+    const page = montar({}).componentInstance;
+    page.abrirForm();
+    page.trocarTipo('pf');
+    page.form.controls.cnpj.setValue('11.222.333/0001-81');
+    expect(page.form.controls.cnpj.valid).toBe(false);
+    page.trocarTipo('pj');
+    page.form.controls.cnpj.setValue('11.222.333/0001-81');
+    expect(page.form.controls.cnpj.valid).toBe(true);
+  });
+
+  it('PF pede só o documento com foto do titular e mostra o CPF formatado', () => {
+    const page = montar({}).componentInstance;
+    const pf = item({ cnpj: '52998224725' });
+    expect(page.documentosDe(pf).map(d => d.tipo)).toEqual(['representative']);
+    expect(page.documentosDe(item()).map(d => d.tipo)).toEqual(['corporate', 'representative']);
+    expect(page.cnpj('52998224725')).toBe('CPF 529.982.247-25');
+  });
+});
