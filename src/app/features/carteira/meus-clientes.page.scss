@@ -26,3 +26,7 @@
 .doc span { color: var(--on-surface); font-weight: 500; overflow-wrap: anywhere; }
 .doc input { padding: 6px 0; border: 0; background: transparent; }
 @media (max-width: 560px) { .docs { grid-template-columns: 1fr; } .cliente > header { flex-direction: column; } }
+
+// VEI-SUP-78: seletor PJ/PF do cadastro
+.tipo-pessoa { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 8px; }
+.tipo-pessoa label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
