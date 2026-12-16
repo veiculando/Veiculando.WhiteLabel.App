@@ -101,4 +101,8 @@ export interface OrderConfirmation {
   prototype?: boolean;
   /** Salvo como simulação (VEI-SUP-62): não é solicitação de compra. */
   simulation?: boolean;
+  /** VEI-SUP-84: campanha da simulação, para baixar o resumo em PDF. */
+  campaignCode?: string;
+  /** VEI-SUP-84: e-mail que recebeu o resumo; null quando o envio falhou. */
+  summarySentTo?: string | null;
 }

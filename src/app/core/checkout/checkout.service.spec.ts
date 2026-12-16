@@ -23,6 +23,15 @@ describe('CheckoutService', () => {
   });
   afterEach(() => http.verify());
 
+  it('simulação traz a campanha e o e-mail que recebeu o resumo (VEI-SUP-84)', () => {
+    let confirmacao: unknown;
+    service.saveSimulation([point], 10, 'P-1').subscribe((c) => (confirmacao = c));
+    http.expectOne('/api/wl/app/checkout/simulations').flush({
+      campaignId: 10, campaignCode: 'C-10', orders: [{ code: 'C-10-A' }], total: 500, resumoEnviadoPara: 'a@b.com',
+    });
+    expect(confirmacao).toMatchObject({ orderCodes: ['C-10-A'], campaignCode: 'C-10', summarySentTo: 'a@b.com', simulation: true });
+  });
+
   it('carrega campanhas e períodos elegíveis do BFF', () => {
     service.context().subscribe((context) => expect(context.campaigns[0].periods[0].codigo).toBe('P-1'));
     const request = http.expectOne('/api/wl/app/checkout/context');
