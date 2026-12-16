@@ -63,6 +63,8 @@ export interface CampaignDetail extends CampaignSummary {
   pecasPublicadas: number;
   podeVerRelatorio: boolean;
   podeEditar: boolean;
+  /** VEI-RD-192: a sessão pode repetir os pedidos desta campanha em outros períodos. */
+  podeRepetirPedido?: boolean;
   pedidos: CampaignOrderRow[];
   motivos: unknown[];
   layouts: unknown[];
@@ -163,4 +165,33 @@ export interface CampaignArt { podeEditar: boolean; tamanhoMaximo: number; motiv
 export function extensaoAceita(arquivo: string, aceitas: string[]): boolean {
   const ext = arquivo.includes('.') ? arquivo.split('.').pop()!.toLowerCase() : '';
   return aceitas.includes(ext);
+}
+
+/** VEI-RD-192: GET .../pedidos/{pedido}/repeticao. */
+export type RepeatSituation = 'disponivel' | 'parcial' | 'bloqueado';
+export interface RepeatOption {
+  codigo: string; dataInicio: string; dataFim: string; situacao: RepeatSituation; motivo: string | null;
+  pecasLivres: number; pecasIndisponiveis: string[]; valor: number; substituiSimulacao: boolean; ampliaCampanha: boolean;
+}
+export interface RepeatOptions {
+  campanha: string; pedido: string; dataFimCampanha: string; pecas: string[]; maximoPeriodos: number; periodos: RepeatOption[];
+}
+/** POST .../repeticao/cotacao. */
+export interface RepeatQuote {
+  periodo: string; dataInicio: string; dataFim: string; quoteId: string; total: number; expiresAt: string;
+  pecas: number; pecasIndisponiveis: string[];
+}
+export interface RepeatQuotes {
+  cotacoes: RepeatQuote[]; falhas: { periodo: string; motivo: string }[]; total: number;
+  dataFimCampanha: string; novaDataFimCampanha: string | null;
+}
+/** POST .../repeticao: 200 mesmo com falha parcial; o resultado vem por período. */
+export interface RepeatResult {
+  resultados: { periodo: string; quoteId: string; confirmado: boolean; pedidos: string[]; total: number; motivo: string | null }[];
+  confirmados: number; total: number; dataFimCampanha: string;
+}
+
+/** "Marcar todos os disponíveis": só os livres por inteiro, até o limite; parcial e bloqueado ficam de fora. */
+export function periodosDisponiveis(periodos: RepeatOption[], maximo: number): string[] {
+  return periodos.filter(p => p.situacao === 'disponivel').slice(0, maximo).map(p => p.codigo);
 }

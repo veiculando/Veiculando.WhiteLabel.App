@@ -143,3 +143,16 @@ describe('Detalhe da campanha: pontos reservados (VEI-SUP-79)', () => {
     expect(el.querySelector('.pontos')).toBeNull();
   });
 });
+
+describe('Detalhe da campanha: repetir pedido (VEI-RD-192d)', () => {
+  afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
+  const botaoRepetir = (el: HTMLElement) => [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Repetir em outros períodos'));
+
+  it('mostra o botão só quando o BFF permite', () => {
+    const sem = montar({ detail: vi.fn().mockReturnValue(of(campanha([pedido()]))) });
+    expect(botaoRepetir(sem.nativeElement)).toBeUndefined();
+    TestBed.resetTestingModule();
+    const com = montar({ detail: vi.fn().mockReturnValue(of({ ...campanha([pedido()]), podeRepetirPedido: true })) });
+    expect(botaoRepetir(com.nativeElement)).toBeDefined();
+  });
+});

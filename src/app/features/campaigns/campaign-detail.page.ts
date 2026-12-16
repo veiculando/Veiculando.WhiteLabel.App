@@ -5,6 +5,7 @@ import { CAMPAIGN_STATUS_LABEL, CampaignDetail, CampaignOrderItem, CampaignOrder
 import { CampaignFormComponent } from './campaign-form.component';
 import { CampaignArtComponent } from './campaign-art.component';
 import { CampaignProductionComponent } from './campaign-production.component';
+import { CampaignRepeatComponent } from './campaign-repeat.component';
 import { CampaignsService } from './campaigns.service';
 
 /** Pedidos agrupados Estado → Cidade, na ordem que o BFF já devolve. */
@@ -21,7 +22,7 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
 /** VEI-RD-45b/c/d/g: detalhe da campanha. Valores e permissões vêm prontos do BFF. */
 @Component({
   selector: 'app-campaign-detail',
-  imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent],
+  imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent, CampaignRepeatComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './campaigns.scss',
   template: `
@@ -94,6 +95,9 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
                                   {{ baixandoPi() === pi ? 'Gerando PDF…' : 'Baixar PI' }}
                                 </button>
                               }
+                              @if (item.podeRepetirPedido) {
+                                <button type="button" (click)="repetindo.set(row.codigo)">Repetir em outros períodos</button>
+                              }
                               @if (row.simulacao) { <button type="button" disabled>Excluir simulação</button> }
                             </td>
                           </tr>
@@ -138,6 +142,9 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
           }
           @case ('Financeiro') { <p class="empty">Documentos Financeiros</p> }
         }
+        @if (repetindo(); as pedidoRepetir) {
+          <app-campaign-repeat [campanha]="item.codigo" [pedido]="pedidoRepetir" (closed)="repetindo.set(null); $event && carregar()" />
+        }
         @if (editOpen()) {
           <app-campaign-form [campaign]="item" (closed)="editOpen.set(false)" (saved)="editOpen.set(false); carregar()" />
         }
@@ -155,6 +162,8 @@ export class CampaignDetailPage {
   readonly editOpen = signal(false);
   readonly aprovando = signal<string | null>(null);
   readonly baixandoPi = signal<string | null>(null);
+  /** VEI-RD-192d: pedido com a janela "Repetir em outros períodos" aberta. */
+  readonly repetindo = signal<string | null>(null);
   readonly aviso = signal('');
   readonly erroAprovar = signal('');
   readonly tab = signal('Pedidos');
