@@ -76,6 +76,12 @@ export class CampaignsService {
       { responseType: 'blob' });
   }
 
+  /** VEI-SUP-84: resumo da simulação (pontos, fotos e valores), o mesmo PDF do e-mail. */
+  summaryPdf(codigo: string, pedidos: string[]) {
+    return this.http.get(`${this.base}/${encodeURIComponent(codigo)}/resumo/pdf`,
+      { params: new HttpParams().set('pedidos', pedidos.join(',')), responseType: 'blob' });
+  }
+
   /** Aba Arte Final (VEI-RD-166). */
   art(codigo: string) {
     return this.http.get<CampaignArt>(this.artUrl(codigo));

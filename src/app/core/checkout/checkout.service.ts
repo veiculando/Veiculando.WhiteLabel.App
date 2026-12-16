@@ -55,7 +55,7 @@ export class CheckoutService {
         simulation: true,
       }).pipe(delay(250));
     }
-    return this.http.post<{ orders: Array<{ code: string }>; total: number }>(`${environment.bffUrl}/app/checkout/simulations`, {
+    return this.http.post<{ orders: Array<{ code: string }>; total: number; campaignCode?: string; resumoEnviadoPara?: string | null }>(`${environment.bffUrl}/app/checkout/simulations`, {
       pieceIds: items.map((item) => item.id), campaignId, periodCode,
     }).pipe(map((receipt) => ({
       orderCode: receipt.orders.map((order) => order.code).join(', '),
@@ -63,6 +63,8 @@ export class CheckoutService {
       total: receipt.total,
       createdAt: new Date().toISOString(),
       simulation: true,
+      campaignCode: receipt.campaignCode,
+      summarySentTo: receipt.resumoEnviadoPara ?? null,
     })));
   }
 
