@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AppClients, CampaignDetail, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt } from './campaign.models';
+import { AppClients, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt } from './campaign.models';
 
 @Injectable({ providedIn: 'root' })
 export class CampaignsService {
@@ -27,6 +27,25 @@ export class CampaignsService {
   approveOrder(codigo: string, pedido: string) {
     return this.http.post<{ codigo: string; status: string; pedidosInsercao: string[] }>(
       `${this.base}/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(pedido)}/aprovar`, {});
+  }
+
+  /** VEI-RD-192: repetir o pedido em outros períodos (consultar, cotar e confirmar). */
+  repeatOptions(codigo: string, pedido: string) {
+    return this.http.get<RepeatOptions>(this.repeatUrl(codigo, pedido));
+  }
+
+  repeatQuote(codigo: string, pedido: string, periodos: string[]) {
+    return this.http.post<RepeatQuotes>(`${this.repeatUrl(codigo, pedido)}/cotacao`, { periodos });
+  }
+
+  /** A mesma chave no reenvio não duplica pedido (o BFF deriva uma por período). */
+  repeatConfirm(codigo: string, pedido: string, quoteIds: string[], idempotencyKey: string) {
+    return this.http.post<RepeatResult>(this.repeatUrl(codigo, pedido),
+      { quoteIds, termsAccepted: true, termsVersion: 'aurum-v1' }, { headers: { 'Idempotency-Key': idempotencyKey } });
+  }
+
+  private repeatUrl(codigo: string, pedido: string) {
+    return `${this.base}/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(pedido)}/repeticao`;
   }
 
   /** Criar reaproveita o POST que o mapa já usa (VEI-RD-68e). */

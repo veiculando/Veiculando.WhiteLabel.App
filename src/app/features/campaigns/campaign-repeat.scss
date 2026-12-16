@@ -1,0 +1,13 @@
+.repeat { width: min(680px, calc(100vw - 32px)); }
+.repeat__acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.repeat__acoes span { margin-left: auto; color: var(--muted, #666); }
+.repeat__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.repeat__item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.repeat__item label, .repeat__item > span:first-child { display: flex; align-items: center; gap: 10px; }
+.repeat__item small { display: block; color: var(--muted, #666); }
+.repeat__item--parcial { border-color: var(--warning, #c98a00); }
+.repeat__item--bloqueado { opacity: 0.6; }
+.repeat__info { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.repeat__total { font-weight: 700; text-align: right; }
+.repeat__aviso { border: 1px solid var(--warning, #c98a00); border-radius: 8px; padding: 8px 12px; }
+@media (max-width: 600px) { .repeat__item { flex-direction: column; align-items: flex-start; } .repeat__info { justify-items: start; text-align: left; } }
