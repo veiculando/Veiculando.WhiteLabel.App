@@ -9,6 +9,9 @@ import { CartService } from '../../core/cart/cart.service';
 import { CartDrawerService } from '../../core/cart/cart-drawer.service';
 import { CampaignSelectionService } from '../../core/checkout/campaign-selection.service';
 import { CheckoutService } from '../../core/checkout/checkout.service';
+import { CampaignFormComponent } from '../campaigns/campaign-form.component';
+import { AppClients } from '../campaigns/campaign.models';
+import { CampaignsService } from '../campaigns/campaigns.service';
 import { InventoryService } from '../../core/inventory/inventory.service';
 import { FotosIndisponiveis } from '../../core/inventory/fotos-indisponiveis';
 import { clampPage, pageCount, pageItems } from '../../core/inventory/pagination';
@@ -51,7 +54,7 @@ export function recommendationList(points: InventoryPoint[], onlyRecommended: bo
 }
 
 @Component({
-  imports: [CurrencyPipe, RouterLink, RouterOutlet],
+  imports: [CurrencyPipe, RouterLink, RouterOutlet, CampaignFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="aurum-map">
@@ -76,8 +79,8 @@ export function recommendationList(points: InventoryPoint[], onlyRecommended: bo
               @else {
                 <label for="map-campaign">Campanha existente</label>
                 <select id="map-campaign" [value]="campaignSelection.campaignId() ?? ''" (change)="selectCampaign($any($event.target).value)"><option value="">Escolher campanha</option>@for(campaign of campaigns();track campaign.id){<option [value]="campaign.id" [selected]="campaign.id===campaignSelection.campaignId()">{{campaign.name}}</option>}</select>
-                <button class="campaign-create-toggle" type="button" (click)="creatingCampaign.update(value=>!value)">{{creatingCampaign()?'Cancelar criação':'+ Criar campanha'}}</button>
-                @if(creatingCampaign()) { <div class="campaign-create-fields">@if(agencyClients();as clients){<label for="campaign-client">Anunciante representado</label><select id="campaign-client" [value]="newCampaignClientId() ?? ''" (change)="newCampaignClientId.set(+$any($event.target).value || null)"><option value="">Selecione o anunciante</option>@for(client of clients;track client.id){<option [value]="client.id">{{client.name}}</option>}</select>@if(!clients.length){@if(carteiraSessao){<p>Nenhum cliente aprovado na sua carteira. <a routerLink="/meus-clientes">Cadastre um cliente</a> e aguarde a aprovação da exibidora para criar a campanha.</p>}@else{<p>Nenhum anunciante com contrato ativo nesta exibidora. Solicite o vínculo antes de criar a campanha.</p>}}}<label for="campaign-name">Nome</label><input id="campaign-name" [value]="newCampaignName()" (input)="newCampaignName.set($any($event.target).value)" /><label for="campaign-product">Produto</label><input id="campaign-product" [value]="newCampaignProduct()" (input)="newCampaignProduct.set($any($event.target).value)" /><label for="campaign-job">Job (opcional)</label><input id="campaign-job" [value]="newCampaignJob()" (input)="newCampaignJob.set($any($event.target).value)" /><label for="campaign-start">Início previsto</label><input id="campaign-start" type="date" [value]="newCampaignStart()" (input)="newCampaignStart.set($any($event.target).value)" /><label for="campaign-end">Fim previsto</label><input id="campaign-end" type="date" [value]="newCampaignEnd()" (input)="newCampaignEnd.set($any($event.target).value)" /><label for="campaign-budget">Verba planejada</label><input id="campaign-budget" type="number" inputmode="numeric" min="1000" max="100000000" step="1000" placeholder="Opcional, de mil em mil" [value]="newCampaignBudget() ?? ''" (input)="setNewCampaignBudget($any($event.target).value)" /><button type="button" (click)="createCampaign()" [disabled]="campaignBusy() || (agencyClients() !== null && !newCampaignClientId())">{{campaignBusy()?'Salvando…':'Criar e selecionar'}}</button></div> }
+                <button class="campaign-create-toggle" type="button" (click)="openCampaignForm()" [disabled]="campaignBusy()">+ Criar campanha</button>
+                @if(campaignClientsEmpty(); as vazio) { <p class="campaign-create-empty">@if(carteiraSessao){Nenhum cliente aprovado na sua carteira. <a routerLink="/meus-clientes">Cadastre um cliente</a> e aguarde a aprovação da exibidora para criar a campanha.}@else{Nenhum anunciante com contrato ativo nesta exibidora. Solicite o vínculo antes de criar a campanha.}</p> }
                 @if(campaignError()){<p role="alert">{{campaignError()}}</p>}
               }
             }
@@ -143,6 +146,9 @@ export function recommendationList(points: InventoryPoint[], onlyRecommended: bo
       }
     </div>
     <!-- VEI-SUP-62: checkout por cima do mapa -->
+    @if (campaignForm(); as data) {
+      <app-campaign-form [clients]="data.clientes" [perfil]="data.perfil" (closed)="campaignForm.set(null)" (saved)="campaignCreated($event)" />
+    }
     <router-outlet />
   `,
 })
@@ -154,6 +160,7 @@ export class AurumMapPage implements AfterViewInit {
   readonly auth = inject(AdvertiserAuthService);
   readonly campaignSelection = inject(CampaignSelectionService);
   private readonly checkout = inject(CheckoutService);
+  private readonly campaignsApi = inject(CampaignsService);
   private readonly mapsLoader = inject(GoogleMapsLoaderService);
   readonly cart = inject(CartService);
   private readonly cartDrawer = inject(CartDrawerService);
@@ -199,17 +206,11 @@ export class AurumMapPage implements AfterViewInit {
   readonly campaigns = signal<CheckoutCampaign[]>([]);
   readonly agencyClients = signal<Array<{id:number;name:string}> | null>(null);
   readonly selectedCampaign = computed(() => this.campaigns().find(c => c.id === this.campaignSelection.campaignId()) ?? null);
-  readonly creatingCampaign = signal(false);
   readonly campaignBusy = signal(false);
   readonly campaignError = signal('');
-  readonly newCampaignName = signal('');
-  readonly newCampaignProduct = signal('');
-  readonly newCampaignJob = signal('');
-  readonly newCampaignStart = signal('');
-  readonly newCampaignEnd = signal('');
-  /** Vazio = sem verba (null). O BFF exige de R$ 1.000 a R$ 100.000.000, de mil em mil (VEI-SUP-46). */
-  readonly newCampaignBudget = signal<number | null>(null);
-  readonly newCampaignClientId = signal<number | null>(null);
+  /** VEI-RD-163: o mapa abre o mesmo modal do painel (CampaignFormComponent), com GET /app/clients. */
+  readonly campaignForm = signal<AppClients | null>(null);
+  readonly campaignClientsEmpty = signal(false);
   readonly selectedMediaTypes = signal<string[]>([]);
   readonly query = signal('');
   readonly minPrice = signal<number | null>(null);
@@ -261,18 +262,22 @@ export class AurumMapPage implements AfterViewInit {
     const target=kind==='age'?this.ageRangeIds:kind==='income'?this.incomeRangeIds:this.psychographicIds;
     target.update(values=>values.includes(id)?values.filter(value=>value!==id):[...values,id]);
   }
-  setNewCampaignBudget(raw: string) { const value = Number(raw); this.newCampaignBudget.set(raw.trim() && Number.isFinite(value) && value > 0 ? value : null); }
   selectCampaign(raw: string) { const id=Number(raw); this.campaignSelection.selectCampaign(Number.isInteger(id)&&id>0?id:null); }
   private loadCampaigns() { this.checkout.context().subscribe({next: context => { this.campaigns.set(context.campaigns); this.agencyClients.set(context.clients ?? null); }, error: () => this.campaignError.set('Não foi possível carregar suas campanhas.')}); }
-  createCampaign() {
+  openCampaignForm() {
     if(this.campaignBusy())return;
-    const name=this.newCampaignName().trim(), product=this.newCampaignProduct().trim(), startDate=this.newCampaignStart(), endDate=this.newCampaignEnd();
-    if(name.length<3||product.length<2||!startDate||!endDate||endDate<startDate){this.campaignError.set('Informe nome, produto e datas válidas.');return;}
-    if(this.agencyClients() !== null && !this.newCampaignClientId()){this.campaignError.set('Selecione o anunciante representado.');return;}
-    this.campaignBusy.set(true);this.campaignError.set('');
-    this.checkout.createCampaign({name,product,job:this.newCampaignJob().trim(),startDate,endDate,budget:this.newCampaignBudget(),...(this.newCampaignClientId()?{clientId:this.newCampaignClientId()!}:{})}).pipe(finalize(()=>this.campaignBusy.set(false))).subscribe({
-      next: campaign => { this.campaignSelection.selectCampaign(campaign.id); this.creatingCampaign.set(false); this.panel.set(null); this.loadCampaigns(); },
-      error: (err: { error?: { message?: string; details?: string[] } }) => this.campaignError.set(campaignErrorMessage(err)),
+    this.campaignBusy.set(true);this.campaignError.set('');this.campaignClientsEmpty.set(false);
+    this.campaignsApi.clients().pipe(finalize(()=>this.campaignBusy.set(false))).subscribe({
+      next: clients => { if(clients.perfil!=='anunciante_direto'&&!clients.clientes.length){this.campaignClientsEmpty.set(true);return;} this.campaignForm.set(clients); },
+      error: () => this.campaignError.set('Não foi possível carregar seus anunciantes.'),
+    });
+  }
+  /** Depois de salvar, recarrega o contexto do checkout e seleciona a campanha criada pelo código. */
+  campaignCreated(code: string) {
+    this.campaignForm.set(null);
+    this.checkout.context().subscribe({
+      next: context => { this.campaigns.set(context.campaigns); this.agencyClients.set(context.clients ?? null); const criada=context.campaigns.find(c=>c.code===code); if(criada)this.campaignSelection.selectCampaign(criada.id); this.panel.set(null); },
+      error: () => this.campaignError.set('Não foi possível carregar suas campanhas.'),
     });
   }
   addToCart(point: InventoryPoint) { this.cart.add(point); this.cartDrawer.open.set(true); }
@@ -370,8 +375,3 @@ export class AurumMapPage implements AfterViewInit {
 }
 
 /** Mensagem do BFF para a criação de campanha: os details (400) ou a message (403/409). */
-export function campaignErrorMessage(err: { error?: { message?: string; details?: string[] } }): string {
-  const details = err?.error?.details?.filter(d => !!d) ?? [];
-  if (details.length) return details.join(' ');
-  return err?.error?.message || 'Não foi possível criar a campanha. Confira o cadastro comercial e tente novamente.';
-}
