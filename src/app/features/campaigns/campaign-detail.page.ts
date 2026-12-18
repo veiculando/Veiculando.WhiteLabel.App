@@ -42,7 +42,7 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
             @if (item.podeEditar) { <button type="button" class="primary" (click)="editOpen.set(true)">Editar Campanha</button> }
             @if (item.podeVerRelatorio) {
               <button type="button" disabled>Relatório de Locais</button>
-              <button type="button" disabled>Ver no Mapa</button>
+              <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo }">Ver no Mapa</a>
             }
           </div>
         </header>
@@ -94,6 +94,10 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
                                 <button type="button" [disabled]="baixandoPi() === pi" [attr.aria-label]="'Baixar PI ' + pi" (click)="baixarPi(item.codigo, pi)">
                                   {{ baixandoPi() === pi ? 'Gerando PDF…' : 'Baixar PI' }}
                                 </button>
+                              }
+                              @if (row.itens?.length) {
+                                <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo, pedido: row.codigo }"
+                                   [attr.aria-label]="'Ver no mapa as peças do pedido ' + row.codigo">Ver no mapa</a>
                               }
                               @if (item.podeRepetirPedido) {
                                 <button type="button" (click)="repetindo.set(row.codigo)">Repetir em outros períodos</button>

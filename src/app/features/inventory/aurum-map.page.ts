@@ -10,7 +10,9 @@ import { CartDrawerService } from '../../core/cart/cart-drawer.service';
 import { CampaignSelectionService } from '../../core/checkout/campaign-selection.service';
 import { CheckoutService } from '../../core/checkout/checkout.service';
 import { CampaignFormComponent } from '../campaigns/campaign-form.component';
-import { AppClients } from '../campaigns/campaign.models';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AppClients, CampaignDetail, mensagensDoServidor } from '../campaigns/campaign.models';
 import { CampaignsService } from '../campaigns/campaigns.service';
 import { InventoryService } from '../../core/inventory/inventory.service';
 import { FotosIndisponiveis } from '../../core/inventory/fotos-indisponiveis';
@@ -51,6 +53,24 @@ export function supportIcon(mediaType: string): string {
 
 export function recommendationList(points: InventoryPoint[], onlyRecommended: boolean): InventoryPoint[] {
   return onlyRecommended ? points.filter(point => point.recommended) : points;
+}
+
+/** VEI-RD-193: peças que o mapa mostra ao abrir uma campanha, um pedido ou uma simulação. */
+export interface MapFocus { campanha: string; titulo: string; codigos: string[]; }
+
+/**
+ * Sem pedidos, vale a campanha inteira. Com pedidos (a simulação pode ter um por
+ * cidade e período), só os itens deles. Devolve null se nenhum pedido pedido existir.
+ */
+export function focoDaCampanha(campanha: CampaignDetail, pedidos: string[]): MapFocus | null {
+  const linhas = pedidos.length ? campanha.pedidos.filter(row => pedidos.includes(row.codigo)) : campanha.pedidos;
+  if (pedidos.length && !linhas.length) return null;
+  const codigos = [...new Set(linhas.flatMap(row => row.itens ?? []).map(item => item.codigo))];
+  const tipo = linhas.length && linhas.every(row => row.simulacao) ? 'Simulação' : 'Pedido';
+  const titulo = !pedidos.length ? `Campanha ${campanha.nome}`
+    : linhas.length === 1 ? `${tipo} ${linhas[0].codigo} · ${campanha.nome}`
+    : `${tipo} com ${linhas.length} pedidos · ${campanha.nome}`;
+  return { campanha: campanha.codigo, titulo, codigos };
 }
 
 @Component({
@@ -95,11 +115,21 @@ export function recommendationList(points: InventoryPoint[], onlyRecommended: bo
 
       <div class="map-workspace">
         <aside class="map-results" [class.sheet-expanded]="sheetExpanded()" aria-label="Pontos encontrados">
+          @if (focusError()) { <p class="map-feedback" role="alert">{{focusError()}}</p> }
+          @if (focus(); as f) {
+            <div class="map-focus" role="status">
+              <span>{{f.titulo}}</span>
+              <strong>{{points().length}} de {{f.codigos.length}} {{f.codigos.length===1?'peça':'peças'}} no mapa</strong>
+              @if (!loading() && points().length < f.codigos.length) { <small>Peças sem localização ou fora do catálogo não aparecem no mapa.</small> }
+              <div><a [routerLink]="['/anunciante/campanhas/campanha', f.campanha]">Voltar à campanha</a><a routerLink="/mapa">Ver todo o inventário</a></div>
+            </div>
+          }
           <div class="map-results__heading"><span>Peças recomendadas</span><strong>{{recommendedPoints().length}} de {{points().length}} pontos</strong><button type="button" class="sheet-toggle" (click)="sheetExpanded.update(value=>!value)">{{sheetExpanded()?'Ver mapa':'Ver lista'}}</button></div>
           <div class="recommendation-tabs" role="group" aria-label="Exibição da lista"><button type="button" [class.active]="listMode()==='recommended'" [attr.aria-pressed]="listMode()==='recommended'" (click)="setListMode('recommended')">Recomendadas</button><button type="button" [class.active]="listMode()==='all'" [attr.aria-pressed]="listMode()==='all'" (click)="setListMode('all')">Todas as peças</button></div>
           @if(sheetExpanded()) { <form class="mobile-filters" (submit)="search($event)"><label for="mobile-inventory-query">Buscar local</label><div><input id="mobile-inventory-query" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Cidade, bairro ou avenida" /><button type="submit">Buscar</button></div><div class="mobile-filter-actions"><button type="button" (click)="togglePanel('campaign')">{{selectedCampaign()?.name || 'Campanha'}}</button><button type="button" (click)="filtersOpen.set(true)">Mais filtros ☷</button></div></form> }
           @if (loading()) { <p class="map-feedback" role="status">Buscando pontos…</p> }
           @else if (error()) { <p class="map-feedback" role="alert">{{error()}} <button type="button" (click)="load()">Tentar novamente</button></p> }
+          @else if (!points().length && focus()) { <p class="map-feedback">Nenhuma peça desta seleção tem localização no mapa.</p> }
           @else if (!points().length) { <p class="map-feedback">Nenhum ponto corresponde à busca. Ajuste os filtros.</p> }
           @else if (!listPoints().length) { <p class="map-feedback">Nenhuma peça atende aos critérios de recomendação. Ajuste a verba ou o público, ou veja todas as peças.</p> }
           @else {
@@ -236,13 +266,35 @@ export class AurumMapPage implements AfterViewInit {
   readonly error = signal('');
   readonly mapLoading = signal(false);
   readonly mapError = signal('');
+  /** VEI-RD-193: com ?campanha= (e ?pedido=), o mapa mostra só as peças daquela seleção. */
+  readonly focus = signal<MapFocus | null>(null);
+  readonly focusError = signal('');
 
   constructor() {
     this.inventory.filters().subscribe({ next: filters => { this.mediaTypes.set(filters.mediaTypes); this.cities.set(filters.cities); this.periods.set(filters.periods); this.ageRanges.set(filters.audience.ageRanges); this.incomeRanges.set(filters.audience.incomeRanges); this.psychographicProfiles.set(filters.audience.psychographicProfiles); this.poiCategories.set(filters.audience.poiCategories ?? []); } });
     // A sessão guarda o KYC do login; reconsulta para quem foi aprovado depois ou recarregou a página (VEI-SUP-48).
     if (!environment.usePrototypeFixtures && this.auth.isAuthenticated()) this.auth.loadMe().subscribe({ error: () => undefined });
     effect(() => { if (this.auth.user()?.kycStatus === 'approved') this.loadCampaigns(); });
-    this.load();
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const campanha = params.get('campanha');
+      const pedidos = (params.get('pedido') ?? '').split(',').map(codigo => codigo.trim()).filter(Boolean);
+      this.focusError.set('');
+      if (!campanha) { this.focus.set(null); this.load(); return; }
+      this.campaignsApi.detail(campanha).subscribe({
+        next: (detalhe: CampaignDetail) => {
+          const foco = focoDaCampanha(detalhe, pedidos);
+          if (!foco) this.focusError.set('Pedido não encontrado nesta campanha. Mostrando todo o inventário.');
+          this.focus.set(foco);
+          this.selectedId.set(null);
+          this.load();
+        },
+        error: err => {
+          this.focus.set(null);
+          this.focusError.set(mensagensDoServidor(err, 'Não foi possível abrir a campanha no mapa. Mostrando todo o inventário.')[0]);
+          this.load();
+        },
+      });
+    });
   }
   ngAfterViewInit() { this.viewReady = true; void this.renderMap(); }
   @HostListener('document:keydown.escape') onEscape() { this.panel.set(null); this.filtersOpen.set(false); this.selectedId.set(null); }
@@ -286,12 +338,33 @@ export class AurumMapPage implements AfterViewInit {
   load() {
     const version = ++this.requestVersion;
     this.loading.set(true); this.error.set(''); this.poiError.set('');
+    // No foco, busca sem filtros: período e periodicidade escondem peças que estão no pedido.
+    if (this.focus()) {
+      this.inventory.search({}).subscribe({
+        next: all => { void this.applyResults(all, version); },
+        error:()=>{if(version===this.requestVersion){this.error.set('Não foi possível carregar o inventário.');this.loading.set(false);}},
+      });
+      return;
+    }
     this.inventory.search({query:this.query(),city:this.city(),minPrice:this.minPrice()??undefined,maxPrice:this.maxPrice()??undefined,totalBudget:this.totalBudget()??undefined,periodCode:this.campaignSelection.periodCode()||undefined,gender:this.gender()||undefined,ageRangeIds:this.ageRangeIds().join(','),incomeRangeIds:this.incomeRangeIds().join(','),psychographicIds:this.psychographicIds().join(','),poiCategoryIds:this.poiCategoryIds().join(',')}).subscribe({
       next: all => { void this.applyResults(all, version); },
       error:()=>{if(version===this.requestVersion){this.error.set('Não foi possível carregar o inventário.');this.loading.set(false);}},
     });
   }
   private async applyResults(all: InventoryPoint[], version: number) {
+    const foco = this.focus();
+    if (foco) {
+      if (version !== this.requestVersion) return;
+      const codigos = new Set(foco.codigos);
+      this.poiPlaces.set([]);
+      this.points.set(all.filter(point => codigos.has(point.code)));
+      this.showRecommendedOnly.set(false);
+      this.listMode.set('all');
+      this.page.set(1);
+      void this.renderMap();
+      this.loading.set(false);
+      return;
+    }
     const chosen = this.selectedMediaTypes();
     let points = chosen.length ? all.filter(point => chosen.includes(point.mediaType)) : all;
     const categoryNames = this.poiCategories().filter(category => this.poiCategoryIds().includes(category.id)).map(category => category.name);
@@ -358,7 +431,7 @@ export class AurumMapPage implements AfterViewInit {
       const bounds=new this.maps.LatLngBounds();
       this.mapPoints().forEach(point=>{
         if(!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude))return;
-        const marker=new this.maps.Marker({map:this.map,position:{lat:point.latitude,lng:point.longitude},title:point.name,icon:this.pieceIcon(point),opacity:point.recommended ? 1 : 0.5,zIndex:point.recommended ? 200 : 100});
+        const marker=new this.maps.Marker({map:this.map,position:{lat:point.latitude,lng:point.longitude},title:point.name,icon:this.pieceIcon(point),opacity:point.recommended || this.focus() ? 1 : 0.5,zIndex:point.recommended ? 200 : 100});
         marker.addListener('click',()=>this.select(point.id));this.markers.push(marker);this.markersById.set(point.id,marker);bounds.extend(marker.getPosition());
       });
       for(const place of this.poiPlaces()) {
