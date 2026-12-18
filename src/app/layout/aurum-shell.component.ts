@@ -6,6 +6,7 @@ import { BrandingService } from '../core/branding/branding.service';
 import { CartService } from '../core/cart/cart.service';
 import { CartDrawerService } from '../core/cart/cart-drawer.service';
 import { CarteiraService } from '../core/carteira/carteira.service';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-shell',
@@ -82,6 +83,14 @@ export class AppShellComponent {
   readonly menuOpen = signal(false);
   readonly cartOpen = inject(CartDrawerService).open;
   readonly profileOpen = signal(false);
+
+  constructor() {
+    // VEI-SUP-89: o usuário só era carregado pela página do mapa e pelo checkout.
+    // Ao abrir ou recarregar /anunciante/... logado, o cabeçalho ficava com "Entrar".
+    // A sessão de Prospecção não tem /me (usa a marca de carteira) e fica de fora.
+    if (!environment.usePrototypeFixtures && this.auth.isAuthenticated() && !this.auth.user() && !this.carteira())
+      this.auth.loadMe().subscribe({ error: () => undefined });
+  }
 
   @HostListener('document:keydown.escape') onEscape() { this.closePanels(); }
   closePanels() { this.cartOpen.set(false); this.profileOpen.set(false); this.menuOpen.set(false); }
