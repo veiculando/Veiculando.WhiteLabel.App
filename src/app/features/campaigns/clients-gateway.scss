@@ -18,7 +18,7 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .gw-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
-.gw-card { display: grid; align-content: space-between; gap: 16px; padding: 26px 28px 24px; border: 1px solid var(--divider); border-radius: 14px; background: var(--white); box-shadow: var(--shadow-base); }
+.gw-card { position: relative; display: grid; align-content: space-between; gap: 16px; padding: 26px 28px 24px; border: 1px solid var(--divider); border-radius: 14px; background: var(--white); box-shadow: var(--shadow-base); }
 .gw-card__top { display: flex; gap: 20px; }
 .gw-card__logo { display: grid; place-items: center; flex: none; width: 72px; height: 72px; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--paper-bg); color: var(--on-surface); font-size: 26px; }
 .gw-card__logo img { width: 100%; height: 100%; object-fit: contain; background: var(--white); }
@@ -55,3 +55,8 @@
   .gw-card__foot { flex-wrap: wrap; }
   .gw-list .gw-card { flex-wrap: wrap; }
 }
+
+/* VEI-RD-195: lápis para Detalhes do Anunciante */
+.gw-card__edit { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 50%; background: var(--white); color: var(--charcoal); text-decoration: none; }
+.gw-card__edit:hover { border-color: var(--primary-color); color: var(--primary-color); }
+.gw-list .gw-card__edit { position: static; order: 3; }

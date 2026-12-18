@@ -58,6 +58,7 @@ import { KYC_OPCOES, KycFiltro, VINCULO_OPCOES, VinculoFiltro, filtrarCards, mon
         <ul [class]="view() === 'cards' ? 'gw-cards' : 'gw-list'">
           @for (card of rows(); track card.chave) {
             <li class="gw-card">
+              @if (card.detalhe) { <a class="gw-card__edit" [routerLink]="card.detalhe" [attr.aria-label]="'Detalhes de ' + card.nome" title="Detalhes do anunciante">✎</a> }
               <div class="gw-card__top">
                 <div class="gw-card__logo" aria-hidden="true">
                   @if (card.logoUrl && !semLogo().has(card.chave)) { <img [src]="card.logoUrl" alt="" (error)="marcarSemLogo(card.chave)" /> } @else { ▦ }

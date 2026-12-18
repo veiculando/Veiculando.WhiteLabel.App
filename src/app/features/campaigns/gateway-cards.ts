@@ -21,6 +21,8 @@ export interface GatewayCard {
   /** Linha do rodapé: campanhas ativas, data de envio, motivo do ajuste ou data de expiração. */
   rodape: string;
   acao: { texto: string; link: string; queryParams?: Record<string, number>; primaria: boolean } | null;
+  /** VEI-RD-195: o lápis abre Detalhes do Anunciante (só cliente vigente). */
+  detalhe?: string;
 }
 
 export const KYC_OPCOES: Array<{ valor: KycFiltro; texto: string }> = [
@@ -94,6 +96,7 @@ export function montarCards(clientes: AppClient[], representacoes: Representacao
     kyc: 'Aprovado', vinculo: 'ativo', selo: { texto: 'Vínculo ativo', tom: 'verde' },
     rodape: plural(c.campanhasAtivas ?? 0),
     acao: { texto: 'Ver campanhas', link: '/anunciante/campanhas', queryParams: { clienteId: c.id }, primaria: true },
+    detalhe: `/anunciante/clientes/${c.id}`,
   }));
   const maisRecente = new Map<string, Representacao>();
   for (const r of representacoes) {

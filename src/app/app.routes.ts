@@ -33,6 +33,8 @@ export const routes: Routes = [
       // VEI-RD-67: Minhas Campanhas decide entre painel e gateway pelo GET /app/clients.
       { path: 'anunciante/clientes/novo', canActivate: [authGuard], loadComponent: () => import('./features/anunciantes/adicionar-anunciante.page').then(m => m.AdicionarAnunciantePage) },
       { path: 'anunciante/clientes', canActivate: [authGuard], loadComponent: () => import('./features/campaigns/clients-gateway.page').then(m => m.ClientsGatewayPage) },
+      // VEI-RD-195: depois de clientes/novo, para "novo" não cair aqui.
+      { path: 'anunciante/clientes/:id', canActivate: [authGuard], loadComponent: () => import('./features/anunciantes/anunciante-detalhe.page').then(m => m.AnuncianteDetalhePage) },
       { path: 'anunciante/campanhas', canActivate: [authGuard, minhasCampanhasGuard], runGuardsAndResolvers: 'paramsOrQueryParamsChange', loadComponent: () => import('./features/campaigns/campaigns.page').then(m => m.CampaignsPage) },
       // VEI-SUP-62: o checkout abre por cima do mapa, como o carrinho. Mapa e checkout
       // compartilham o mesmo componente pai, então o mapa não é recriado ao alternar.

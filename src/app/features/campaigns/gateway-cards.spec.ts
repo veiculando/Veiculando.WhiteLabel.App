@@ -116,3 +116,10 @@ describe('página do gateway (VEI-RD-194)', () => {
     expect(el.textContent).toContain('Nenhum anunciante encontrado com esses filtros.');
   });
 });
+
+describe('lápis do gateway (VEI-RD-195)', () => {
+  it('só o cliente vigente abre Detalhes do Anunciante', () => {
+    const cards = montarCards(clientes, [rep({ id: 'a', clienteId: 10 })], HOJE);
+    expect(cards.map(c => c.detalhe)).toEqual(['/anunciante/clientes/1', '/anunciante/clientes/2', undefined]);
+  });
+});

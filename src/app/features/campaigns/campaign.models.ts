@@ -6,6 +6,15 @@ export type CampaignStatus = 'rascunho' | 'aguardando_producao' | 'em_exibicao' 
 export type CheckingState = 'indisponivel' | 'parcial' | 'concluido';
 export type ClientsProfile = 'agencia' | 'anunciante_direto' | 'carteira';
 
+/** GET /api/wl/app/clients/{id} — Detalhes do Anunciante (VEI-RD-195). Comissão em percentual (12 = 12%). */
+export interface AnuncianteDetalhe {
+  id: number; nome: string; razaoSocial: string | null; cnpj: string | null; cidade: string | null; uf: string | null;
+  logoUrl: string | null; campanhasAtivas: number;
+  kyc: { status: string; analisadoEm: string | null; documentos: Array<{ tipo: string; nome: string; enviadoEm: string }> };
+  vinculo: { comissaoAgencia: number | null; inicio: string | null; fim: string | null } | null;
+  historico: Array<{ evento: string; status: string; motivo: string | null; em: string }>;
+}
+
 /** GET /api/wl/app/clients — carteira autorizada da sessão (VEI-RD-67e). */
 /** VEI-RD-194a: logoUrl e campanhasAtivas aparecem no card do gateway (opcionais até o BFF publicar). */
 export interface AppClient { id: number; nome: string; cnpj: string; logoUrl?: string | null; campanhasAtivas?: number; }
