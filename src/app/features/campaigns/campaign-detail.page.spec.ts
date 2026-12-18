@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { CampaignDetail, CampaignOrderRow } from './campaign.models';
-import { CampaignDetailPage } from './campaign-detail.page';
+import { CampaignDetailPage, agruparPedidos, nomeEstado, tomStatusPedido, valorSimulacoes } from './campaign-detail.page';
 import { CampaignsService } from './campaigns.service';
 
 registerLocaleData(localePt, 'pt-BR');
@@ -170,5 +170,63 @@ describe('Detalhe da campanha: ver no mapa (VEI-RD-193)', () => {
     const hrefs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
       .filter(a => /ver no mapa/i.test(a.textContent ?? '')).map(a => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(hrefs).toEqual(['/mapa?campanha=UMC-5DFE', '/mapa?campanha=UMC-5DFE&pedido=SIM-1']);
+  });
+});
+
+describe('Detalhe da campanha: visual do Figma (VEI-RD-196)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('agrupa por estado e cidade com peças e valor de cada grupo e nome do estado', () => {
+    const grupos = agruparPedidos([
+      pedido({ codigo: 'A', cidade: 'SÃO PAULO', pecas: 8, valor: 100 }),
+      pedido({ codigo: 'B', cidade: 'SÃO PAULO', pecas: 2, valor: 50 }),
+      pedido({ codigo: 'C', cidade: 'CAMPINAS', pecas: 3, valor: 10 }),
+      pedido({ codigo: 'D', estado: 'RJ', cidade: 'RIO DE JANEIRO', pecas: 1, valor: 5 }),
+    ]);
+    expect(grupos.map(g => [g.estado, g.nome, g.pecas, g.valor])).toEqual([['SP', 'São Paulo', 13, 160], ['RJ', 'Rio de Janeiro', 1, 5]]);
+    expect(grupos[0].cidades.map(c => [c.cidade, c.pecas, c.valor])).toEqual([['SÃO PAULO', 10, 150], ['CAMPINAS', 3, 10]]);
+    expect(nomeEstado('Minas Gerais')).toBe('Minas Gerais');
+  });
+
+  it('pinta o status do pedido como no Figma', () => {
+    expect(tomStatusPedido('Confirmado')).toBe('verde');
+    expect(tomStatusPedido('Veiculado')).toBe('verde');
+    expect(tomStatusPedido('Simulação')).toBe('cinza');
+    expect(tomStatusPedido('Solicitado')).toBe('dourado');
+    expect(tomStatusPedido('Itens indisponíveis')).toBe('vinho');
+  });
+
+  it('mostra as simulações no card de pendentes e esconde subtítulos que o BFF ainda não manda', () => {
+    const detalhe = campanha([pedido({ podeAprovar: false }), pedido({ codigo: 'SIM', simulacao: true, status: 'Simulação', valor: 3100, podeAprovar: false })]);
+    expect(valorSimulacoes(detalhe.pedidos)).toBe(3100);
+    const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(detalhe)) }).nativeElement;
+    const kpis = el.querySelector('.kpis')!.textContent ?? '';
+    expect(kpis).toMatch(/Simulações: R\$\s?3\.100/);
+    expect(kpis).not.toContain('Desc. Negociado');
+    expect(kpis).not.toContain('Comissão de Agência');
+    expect(el.textContent).not.toContain('Última atualização');
+  });
+
+  it('mostra desconto, comissão e última atualização quando o BFF mandar', () => {
+    const detalhe = { ...campanha([pedido({ ultimaAtualizacao: '2026-07-20T10:00:00', podeAprovar: false })]),
+      descontoNegociadoPercentual: 12, comissaoAgencia: 10840 } as CampaignDetail;
+    const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(detalhe)) }).nativeElement;
+    expect(el.textContent).toContain('Desc. Negociado: 12%');
+    expect(el.textContent).toMatch(/Comissão de Agência: R\$\s?10\.840/);
+    expect(el.textContent).toContain('Última atualização');
+    expect(el.textContent).toContain('20 jul. 2026');
+  });
+
+  it('abre e fecha o menu de ações do pedido', () => {
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of(campanha([pedido()]))) });
+    const el: HTMLElement = fixture.nativeElement;
+    const kebab = el.querySelector<HTMLButtonElement>('.kebab')!;
+    const lista = () => el.querySelector<HTMLElement>('.menu__list')!;
+    expect(lista().hidden).toBe(true);
+    kebab.click(); fixture.detectChanges();
+    expect(lista().hidden).toBe(false);
+    expect(kebab.getAttribute('aria-expanded')).toBe('true');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); fixture.detectChanges();
+    expect(lista().hidden).toBe(true);
   });
 });

@@ -48,6 +48,8 @@ export interface CampaignOrderRow {
   itens?: CampaignOrderItem[];
   pecas: number;
   valor: number;
+  /** VEI-RD-196: data da última alteração do pedido (coluna do Figma); aparece quando o BFF mandar. */
+  ultimaAtualizacao?: string | null;
 }
 
 /** GET /api/wl/app/campaigns/{codigo}. */
@@ -57,6 +59,9 @@ export interface CampaignDetail extends CampaignSummary {
   agencia: string | null;
   /** Só desta exibidora; null quando a campanha não tem verba (peer review I1). */
   verbaDisponivel: number | null;
+  /** VEI-RD-196: subtítulos dos cards de valores (Figma); aparecem quando o BFF mandar. */
+  descontoNegociadoPercentual?: number | null;
+  comissaoAgencia?: number | null;
   totalPecas: number;
   pecasConfirmadas: number;
   pecasPendentes: number;

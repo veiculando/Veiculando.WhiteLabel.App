@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CAMPAIGN_STATUS_LABEL, CampaignDetail, CampaignOrderItem, CampaignOrderRow, CampaignStatus, mensagensDoServidor } from './campaign.models';
 import { CampaignFormComponent } from './campaign-form.component';
@@ -8,7 +8,22 @@ import { CampaignProductionComponent } from './campaign-production.component';
 import { CampaignRepeatComponent } from './campaign-repeat.component';
 import { CampaignsService } from './campaigns.service';
 
-/** Pedidos agrupados Estado → Cidade, na ordem que o BFF já devolve. */
+const ESTADOS: Record<string, string> = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal',
+  ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais',
+  PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+};
+
+/** Nome do estado pela sigla; se o BFF já mandar o nome, fica como veio. */
+export const nomeEstado = (estado: string) => ESTADOS[estado?.trim().toUpperCase()] ?? estado;
+
+const somar = (rows: CampaignOrderRow[]) => ({
+  pecas: rows.reduce((total, row) => total + row.pecas, 0),
+  valor: rows.reduce((total, row) => total + row.valor, 0),
+});
+
+/** Pedidos agrupados Estado → Cidade, na ordem que o BFF já devolve, com peças e valor de cada grupo. */
 export function agruparPedidos(rows: CampaignOrderRow[]) {
   const estados = new Map<string, Map<string, CampaignOrderRow[]>>();
   for (const row of rows) {
@@ -16,99 +31,161 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
     cidades.set(row.cidade, [...(cidades.get(row.cidade) ?? []), row]);
     estados.set(row.estado, cidades);
   }
-  return [...estados].map(([estado, cidades]) => ({ estado, cidades: [...cidades].map(([cidade, pedidos]) => ({ cidade, pedidos })) }));
+  return [...estados].map(([estado, cidades]) => ({
+    estado,
+    nome: nomeEstado(estado),
+    ...somar([...cidades.values()].flat()),
+    cidades: [...cidades].map(([cidade, pedidos]) => ({ cidade, pedidos, ...somar(pedidos) })),
+  }));
 }
 
-/** VEI-RD-45b/c/d/g: detalhe da campanha. Valores e permissões vêm prontos do BFF. */
+/** Cor do selo de status do pedido (Figma: verde, cinza, dourado ou vinho). */
+export function tomStatusPedido(status: string): 'verde' | 'cinza' | 'dourado' | 'vinho' {
+  const s = status.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (s.includes('simula')) return 'cinza';
+  if (s.includes('indispon') || s.includes('cancel') || s.includes('produc')) return 'vinho';
+  if (s.includes('solicit') || s.includes('pendente')) return 'dourado';
+  return 'verde';
+}
+
+/** Valor das simulações, que entram em "Pedidos pendentes" (subtítulo do Figma). */
+export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => row.simulacao).reduce((total, row) => total + row.valor, 0);
+
+/** VEI-RD-45b/c/d/g e VEI-RD-196: detalhe da campanha no visual do Figma. Valores e permissões vêm prontos do BFF. */
 @Component({
   selector: 'app-campaign-detail',
   imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent, CampaignRepeatComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './campaigns.scss',
+  styleUrls: ['./campaigns.scss', './campaign-detail.scss'],
   template: `
     <article class="detail">
-      <a routerLink="/anunciante/campanhas" [queryParams]="voltarParams()">← Voltar</a>
+      <div class="crumbs">
+        <nav aria-label="Você está em">
+          <a routerLink="/anunciante/clientes">Minhas Campanhas</a><span aria-hidden="true">›</span>
+          <a routerLink="/anunciante/campanhas" [queryParams]="voltarParams()">Painel da Campanha</a><span aria-hidden="true">›</span>
+          <strong aria-current="page">Detalhes da Campanha</strong>
+        </nav>
+        <a class="back" routerLink="/anunciante/campanhas" [queryParams]="voltarParams()" aria-label="Voltar ao painel da campanha">←</a>
+      </div>
       @if (loading()) { <p>Carregando campanha…</p> }
       @else if (notFound()) {
         <div class="empty"><h1>Campanha não encontrada</h1><p>Ela não existe ou não está na sua carteira.</p></div>
       } @else if (error()) { <p class="campaigns__error">{{ error() }}</p> }
       @if (campaign(); as item) {
-        <header class="detail__head">
-          <div>
-            <h1>{{ item.nome }} <span [class]="'badge badge--' + item.status">{{ label(item.status) }}</span></h1>
-            <p>{{ item.anunciante.nome }} · {{ item.codigo }} · {{ item.dataInicio | date:'dd/MM/yyyy' }} – {{ item.dataFim | date:'dd/MM/yyyy' }}</p>
+        <section class="hero">
+          <header class="hero__head">
+            <div class="hero__logo" aria-hidden="true">▦</div>
+            <div class="hero__title">
+              <span class="eyebrow">Campanha</span>
+              <h1>{{ item.nome }}</h1>
+              <p class="hero__meta">
+                <span>▤ {{ item.anunciante.nome }}</span>
+                @if (item.job) { <span>▢ Job {{ item.job }}</span> }
+                @if (item.dataInicio) { <span>▦ {{ item.dataInicio | date:'dd MMM':'':'pt-BR' }} — {{ item.dataFim | date:'dd MMM yyyy':'':'pt-BR' }}</span> }
+              </p>
+            </div>
+            <div class="hero__side">
+              <span [class]="'pill pill--' + item.status">{{ label(item.status) }}</span>
+              <div class="hero__actions">
+                @if (item.podeVerRelatorio) { <button type="button" class="outline" disabled>☰ Relatório de Locais</button> }
+                <!-- VEI-RD-193: o mapa não depende do relatório; o BFF ainda manda podeVerRelatorio = false. -->
+                @if (item.totalPecas) { <a class="outline" routerLink="/mapa" [queryParams]="{ campanha: item.codigo }">◎ Ver no Mapa</a> }
+                @if (item.podeEditar) { <button type="button" class="outline" (click)="editOpen.set(true)">✎ Editar Campanha</button> }
+              </div>
+            </div>
+          </header>
+          <div class="kpis" aria-label="Valores da campanha nesta exibidora">
+            <p class="kpi"><span class="kpi__label"><i class="ico ico--vinho" aria-hidden="true">$</i>Budget Total</span>
+              <strong>{{ item.budgetTotal | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
+              @if (item.descontoNegociadoPercentual != null) { <small>Desc. Negociado: {{ item.descontoNegociadoPercentual | number:'1.0-2':'pt-BR' }}%</small> }</p>
+            <p class="kpi"><span class="kpi__label"><i class="ico ico--verde" aria-hidden="true">✓</i>Pedidos Confirmados</span>
+              <strong>{{ item.pedidosConfirmados | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
+              @if (item.comissaoAgencia != null) { <small>Comissão de Agência: {{ item.comissaoAgencia | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</small> }</p>
+            <p class="kpi"><span class="kpi__label"><i class="ico ico--dourado" aria-hidden="true">◷</i>Pedidos Pendentes</span>
+              <strong>{{ item.pedidosPendentes | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
+              @if (simulacoes(item); as valor) { <small>Simulações: {{ valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</small> }</p>
+            <p class="kpi" title="Verba menos os pedidos confirmados e pendentes nesta exibidora"><span class="kpi__label"><i class="ico ico--dourado" aria-hidden="true">▥</i>Verba Disponível</span>
+              <strong>{{ item.verbaDisponivel === null ? '—' : (item.verbaDisponivel | currency:'BRL':'symbol':'1.0-2':'pt-BR') }}</strong></p>
           </div>
-          <div class="detail__actions">
-            @if (item.podeEditar) { <button type="button" class="primary" (click)="editOpen.set(true)">Editar Campanha</button> }
-            @if (item.podeVerRelatorio) { <button type="button" disabled>Relatório de Locais</button> }
-            <!-- VEI-RD-193: o mapa não depende do relatório; o BFF ainda manda podeVerRelatorio = false. -->
-            @if (item.totalPecas) { <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo }">Ver no Mapa</a> }
+          <div class="counters">
+            @for (counter of counters(item); track counter.label) {
+              <div [class]="'counter counter--' + counter.tom">
+                <p><span>{{ counter.label }}</span><strong>{{ counter.value | number:'1.0-0':'pt-BR' }}</strong></p>
+                <div class="bar" role="progressbar" [attr.aria-label]="counter.label" aria-valuemin="0" [attr.aria-valuemax]="item.totalPecas" [attr.aria-valuenow]="counter.value">
+                  <span [style.width.%]="percentual(counter.value, item.totalPecas)"></span>
+                </div>
+              </div>
+            }
           </div>
-        </header>
-        <section class="money" aria-label="Valores da campanha nesta exibidora">
-          <p class="money--grafite"><span>Budget total</span><strong>{{ item.budgetTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
-          <p class="money--verde"><span>Pedidos confirmados</span><strong>{{ item.pedidosConfirmados | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
-          <p class="money--vinho"><span>Pedidos pendentes</span><strong>{{ item.pedidosPendentes | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
-          <p class="money--dourado" title="Verba menos os pedidos confirmados e pendentes nesta exibidora"><span>Verba disponível</span>
-            <strong>{{ item.verbaDisponivel === null ? '—' : (item.verbaDisponivel | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</strong></p>
         </section>
-        <section class="counts">
-          @for (counter of counters(item); track counter.label) {
-            <p><span>{{ counter.label }}</span><strong>{{ counter.value | number:'1.0-0':'pt-BR' }}</strong>
-              <progress [value]="counter.value" [max]="item.totalPecas || 1"></progress></p>
-          }
-        </section>
-        <nav class="tabs" role="tablist">
+        <nav class="tabs-line" role="tablist">
           @for (name of tabs; track name) {
             <button type="button" role="tab" [attr.aria-selected]="tab() === name" [class.is-active]="tab() === name" (click)="tab.set(name)">{{ name }}</button>
           }
         </nav>
         @switch (tab()) {
           @case ('Pedidos') {
+            <div class="section-head">
+              <div><span class="eyebrow">Pedidos por localidade</span><h2>Listagem de Pedidos</h2></div>
+            </div>
             @if (aviso()) { <p class="campaigns__ok" role="status">{{ aviso() }}</p> }
             @if (erroAprovar()) { <p class="campaigns__error" role="alert">{{ erroAprovar() }}</p> }
             @for (estado of grupos(); track estado.estado) {
-              <details open>
-                <summary>{{ estado.estado }}</summary>
+              <details class="uf" open>
+                <summary>
+                  <span class="chev" aria-hidden="true"></span><span class="uf__sigla">{{ estado.estado }}</span><span class="uf__nome">{{ estado.nome }}</span>
+                  <span class="uf__total">Peças: {{ estado.pecas | number:'1.0-0':'pt-BR' }} <strong>{{ estado.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong></span>
+                </summary>
                 @for (cidade of estado.cidades; track cidade.cidade) {
-                  <details open>
-                    <summary>{{ cidade.cidade }}</summary>
-                    <table>
-                      <thead><tr><th>Pedido</th><th>Período</th><th>Status</th><th>Peças</th><th>Valor</th><th></th></tr></thead>
+                  <details class="city" open>
+                    <summary>
+                      <span class="chev" aria-hidden="true"></span><span class="pin" aria-hidden="true">⌖</span>{{ cidade.cidade }}
+                      <span class="city__total">· Peças: {{ cidade.pecas | number:'1.0-0':'pt-BR' }} · <strong>{{ cidade.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong></span>
+                    </summary>
+                    <table class="orders">
+                      <thead><tr><th>Pedido</th><th>Período</th>@if (temAtualizacao()) {<th>Última atualização</th>}<th>Peças</th><th>Total</th><th>Status</th><th class="acoes">Ações</th></tr></thead>
                       <tbody>
                         @for (row of cidade.pedidos; track row.codigo) {
-                          <tr>
-                            <td><a class="link" [routerLink]="['/anunciante/campanhas/campanha', item.codigo, 'pedido', row.codigo]">{{ row.codigo }}</a></td>
-                            <td>{{ row.periodo.dataInicio | date:'dd/MM/yyyy' }} – {{ row.periodo.dataFim | date:'dd/MM/yyyy' }}</td>
-                            <td>{{ row.status }}</td>
-                            <td>{{ row.pecas | number:'1.0-0':'pt-BR' }}</td>
-                            <td>{{ row.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-                            <td>
-                              @if (row.podeAprovar) {
-                                <button type="button" class="primary" [disabled]="aprovando() === row.codigo" (click)="aprovar(item.codigo, row.codigo)">
-                                  {{ aprovando() === row.codigo ? 'Aprovando…' : 'Aprovar pedido' }}
-                                </button>
-                              }
-                              @for (pi of row.pedidosInsercao ?? []; track pi) {
-                                <button type="button" [disabled]="baixandoPi() === pi" [attr.aria-label]="'Baixar PI ' + pi" (click)="baixarPi(item.codigo, pi)">
-                                  {{ baixandoPi() === pi ? 'Gerando PDF…' : 'Baixar PI' }}
-                                </button>
-                              }
-                              @if (row.itens?.length) {
-                                <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo, pedido: row.codigo }"
-                                   [attr.aria-label]="'Ver no mapa as peças do pedido ' + row.codigo">Ver no mapa</a>
-                              }
-                              @if (item.podeRepetirPedido) {
-                                <button type="button" (click)="repetindo.set(row.codigo)">Repetir em outros períodos</button>
-                              }
-                              @if (row.simulacao) { <button type="button" disabled>Excluir simulação</button> }
+                          <tr [class.has-pontos]="!!row.itens?.length">
+                            <td data-label="Pedido"><a class="code" [routerLink]="['/anunciante/campanhas/campanha', item.codigo, 'pedido', row.codigo]">#{{ row.codigo }}</a></td>
+                            <td data-label="Período">{{ row.periodo.dataInicio | date:'dd MMM':'':'pt-BR' }} — {{ row.periodo.dataFim | date:'dd MMM':'':'pt-BR' }}</td>
+                            @if (temAtualizacao()) { <td data-label="Última atualização">{{ row.ultimaAtualizacao ? (row.ultimaAtualizacao | date:'dd MMM yyyy':'':'pt-BR') : '—' }}</td> }
+                            <td data-label="Peças"><span class="cube" aria-hidden="true">⬡</span> {{ row.pecas | number:'1.0-0':'pt-BR' }}</td>
+                            <td data-label="Total" class="money-cell">{{ row.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</td>
+                            <td data-label="Status"><span [class]="'pill pill--' + tom(row.status)">{{ row.status }}</span></td>
+                            <td class="acoes">
+                              <div class="menu">
+                                <button type="button" class="kebab" [attr.aria-expanded]="menu() === row.codigo" aria-haspopup="menu"
+                                        [attr.aria-label]="'Ações do pedido ' + row.codigo" (click)="alternarMenu(row.codigo, $event)">⋮</button>
+                                <div class="menu__list" role="menu" [hidden]="menu() !== row.codigo" (click)="$event.stopPropagation()">
+                                  <a role="menuitem" [routerLink]="['/anunciante/campanhas/campanha', item.codigo, 'pedido', row.codigo]">Ver detalhes do pedido</a>
+                                  @if (row.itens?.length) {
+                                    <a role="menuitem" routerLink="/mapa" [queryParams]="{ campanha: item.codigo, pedido: row.codigo }"
+                                       [attr.aria-label]="'Ver no mapa as peças do pedido ' + row.codigo">Ver no mapa</a>
+                                  }
+                                  @if (row.podeAprovar) {
+                                    <button type="button" role="menuitem" [disabled]="aprovando() === row.codigo" (click)="aprovar(item.codigo, row.codigo)">
+                                      {{ aprovando() === row.codigo ? 'Aprovando…' : 'Aprovar pedido' }}
+                                    </button>
+                                  }
+                                  @for (pi of row.pedidosInsercao ?? []; track pi) {
+                                    <button type="button" role="menuitem" [disabled]="baixandoPi() === pi" [attr.aria-label]="'Baixar PI ' + pi" (click)="baixarPi(item.codigo, pi)">
+                                      {{ baixandoPi() === pi ? 'Gerando PDF…' : 'Baixar PI' }}
+                                    </button>
+                                  }
+                                  @if (item.podeRepetirPedido) {
+                                    <button type="button" role="menuitem" (click)="menu.set(null); repetindo.set(row.codigo)">Repetir em outros períodos</button>
+                                  }
+                                  @if (row.simulacao) { <button type="button" role="menuitem" disabled>Excluir simulação</button> }
+                                </div>
+                              </div>
                             </td>
                           </tr>
                           @if (row.itens; as pontos) {
                             @if (pontos.length) {
                               <tr class="pontos">
-                                <td colspan="6">
-                                  <details open>
+                                <td [attr.colspan]="temAtualizacao() ? 7 : 6">
+                                  <details>
                                     <summary>Pontos reservados ({{ pontos.length }})</summary>
                                     <ul [attr.aria-label]="'Pontos reservados no pedido ' + row.codigo">
                                       @for (ponto of pontos; track $index) {
@@ -167,27 +244,42 @@ export class CampaignDetailPage {
   readonly baixandoPi = signal<string | null>(null);
   /** VEI-RD-192d: pedido com a janela "Repetir em outros períodos" aberta. */
   readonly repetindo = signal<string | null>(null);
+  /** VEI-RD-196: pedido com o menu ⋮ aberto. */
+  readonly menu = signal<string | null>(null);
   readonly aviso = signal('');
   readonly erroAprovar = signal('');
   readonly tab = signal('Pedidos');
   readonly tabs = ['Pedidos', 'Arte Final', 'Produção', 'Checking', 'Financeiro'];
   readonly label = (status: CampaignStatus) => CAMPAIGN_STATUS_LABEL[status] ?? status;
+  readonly tom = tomStatusPedido;
   readonly grupos = () => agruparPedidos(this.campaign()?.pedidos ?? []);
+  readonly simulacoes = (item: CampaignDetail) => valorSimulacoes(item.pedidos);
+  /** A coluna "Última atualização" só aparece quando o BFF mandar a data. */
+  readonly temAtualizacao = () => (this.campaign()?.pedidos ?? []).some(row => !!row.ultimaAtualizacao);
+  readonly percentual = (valor: number, total: number) => total ? Math.min(100, (valor / total) * 100) : 0;
   /** VEI-SUP-79: bairro, referência, suporte e código, sem os que vierem vazios. */
   readonly descricaoPonto = (ponto: CampaignOrderItem) =>
     [ponto.bairro, ponto.referencia, ponto.suporte, ponto.codigo].filter(Boolean).join(' · ');
   readonly voltarParams = () => this.campaign() ? { clienteId: this.campaign()!.anunciante.id } : {};
   readonly counters = (item: CampaignDetail) => [
-    { label: 'Total de peças', value: item.totalPecas },
-    { label: 'Confirmadas', value: item.pecasConfirmadas },
-    { label: 'Pendentes', value: item.pecasPendentes },
-    { label: 'Publicadas', value: item.pecasPublicadas },
+    { label: 'Total de Peças', value: item.totalPecas, tom: 'grafite' },
+    { label: 'Confirmadas', value: item.pecasConfirmadas, tom: 'verde' },
+    { label: 'Pendentes', value: item.pecasPendentes, tom: 'dourado' },
+    { label: 'Publicadas', value: item.pecasPublicadas, tom: 'vinho' },
   ];
 
   constructor() { this.carregar(); }
 
+  @HostListener('document:click') fecharMenu() { this.menu.set(null); }
+  @HostListener('document:keydown.escape') fecharMenuEsc() { this.menu.set(null); }
+  alternarMenu(codigo: string, event: Event) {
+    event.stopPropagation();
+    this.menu.update(atual => atual === codigo ? null : codigo);
+  }
+
   /** VEI-SUP-60: aprovar gera o pedido de inserção para a exibidora. */
   aprovar(campanha: string, pedido: string) {
+    this.menu.set(null);
     if (!confirm(`Aprovar o pedido ${pedido}? A exibidora recebe o pedido de inserção.`)) return;
     this.aprovando.set(pedido);
     this.aviso.set('');
@@ -207,6 +299,7 @@ export class CampaignDetailPage {
 
   /** VEI-RD-190: baixa o PDF do PI pelo BFF (blob, porque a chamada leva o token da sessão). */
   baixarPi(campanha: string, pi: string) {
+    this.menu.set(null);
     this.baixandoPi.set(pi);
     this.erroAprovar.set('');
     this.api.piPdf(campanha, pi).subscribe({
