@@ -79,7 +79,7 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
                       <tbody>
                         @for (row of cidade.pedidos; track row.codigo) {
                           <tr>
-                            <td><button type="button" class="link" disabled title="Pedido Detalhe em breve">{{ row.codigo }}</button></td>
+                            <td><a class="link" [routerLink]="['/anunciante/campanhas/campanha', item.codigo, 'pedido', row.codigo]">{{ row.codigo }}</a></td>
                             <td>{{ row.periodo.dataInicio | date:'dd/MM/yyyy' }} – {{ row.periodo.dataFim | date:'dd/MM/yyyy' }}</td>
                             <td>{{ row.status }}</td>
                             <td>{{ row.pecas | number:'1.0-0':'pt-BR' }}</td>
