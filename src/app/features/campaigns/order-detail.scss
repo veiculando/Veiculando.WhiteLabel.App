@@ -1,0 +1,37 @@
+/* VEI-RD-69: Pedido Detalhe. Cores pelos tokens (§9.2), sem hex. */
+.order { display: grid; gap: 16px; }
+.order__head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }
+.order__meta { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; }
+.order__meta dt { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.order__meta dd { margin: 0; font-weight: 600; }
+.badge { font-size: 13px; border-radius: var(--radius-pill); padding: 2px 10px; border: 1px solid var(--border); background: var(--white); }
+.badge--sim { background: var(--paper-bg); }
+.money p { display: grid; gap: 4px; }
+.money small { opacity: .75; }
+.money--grafite strong { color: var(--charcoal); }
+.execucao { display: grid; gap: 12px; background: var(--white); border-radius: 12px; padding: 16px; }
+.execucao__budget { margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.execucao__budget strong { font-size: 22px; }
+.execucao__barra { display: flex; min-height: 36px; border-radius: 8px; overflow: hidden; background: var(--paper-bg); }
+.seg { display: flex; align-items: center; padding: 0 10px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--white); }
+.seg--confirmadas { background: var(--success); }
+.seg--aberto { background: var(--gold-accent); color: var(--charcoal); }
+.execucao__publicadas { display: grid; gap: 4px; }
+.execucao__publicadas meter { width: 100%; height: 14px; accent-color: var(--danger); }
+.order__itens { background: var(--white); border-radius: 12px; width: 100%; }
+.order__itens .num { text-align: right; font-variant-numeric: tabular-nums; }
+.peca { display: flex; gap: 12px; align-items: center; }
+.peca small { display: block; }
+.thumb { width: 64px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--paper-bg); cursor: zoom-in; flex: none; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb--vazio { display: flex; align-items: center; justify-content: center; font-size: 11px; cursor: default; }
+.lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: color-mix(in srgb, var(--charcoal) 85%, transparent); }
+.lightbox img { max-width: 92vw; max-height: 80vh; border-radius: 8px; }
+@media (max-width: 800px) {
+  .money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order__itens thead { display: none; }
+  .order__itens, .order__itens tbody, .order__itens tr, .order__itens td { display: block; }
+  .order__itens tr { border-bottom: 1px solid var(--border); padding: 8px 12px; }
+  .order__itens td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; }
+  .order__itens td::before { content: attr(data-label); opacity: .7; }
+}

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AppClients, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt } from './campaign.models';
+import { AppClients, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt, OrderDetail } from './campaign.models';
 
 @Injectable({ providedIn: 'root' })
 export class CampaignsService {
@@ -21,6 +21,11 @@ export class CampaignsService {
 
   detail(codigo: string) {
     return this.http.get<CampaignDetail>(`${this.base}/${encodeURIComponent(codigo)}`);
+  }
+
+  /** VEI-RD-69: Pedido Detalhe. */
+  order(codigo: string, pedido: string) {
+    return this.http.get<OrderDetail>(`${this.base}/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(pedido)}`);
   }
 
   /** VEI-SUP-60: aprova o pedido confirmado pela exibidora; o BFF gera o PI. */
