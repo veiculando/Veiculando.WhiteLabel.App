@@ -40,10 +40,9 @@ export function agruparPedidos(rows: CampaignOrderRow[]) {
           </div>
           <div class="detail__actions">
             @if (item.podeEditar) { <button type="button" class="primary" (click)="editOpen.set(true)">Editar Campanha</button> }
-            @if (item.podeVerRelatorio) {
-              <button type="button" disabled>Relatório de Locais</button>
-              <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo }">Ver no Mapa</a>
-            }
+            @if (item.podeVerRelatorio) { <button type="button" disabled>Relatório de Locais</button> }
+            <!-- VEI-RD-193: o mapa não depende do relatório; o BFF ainda manda podeVerRelatorio = false. -->
+            @if (item.totalPecas) { <a class="button-link" routerLink="/mapa" [queryParams]="{ campanha: item.codigo }">Ver no Mapa</a> }
           </div>
         </header>
         <section class="money" aria-label="Valores da campanha nesta exibidora">

@@ -164,7 +164,8 @@ describe('Detalhe da campanha: ver no mapa (VEI-RD-193)', () => {
     const comPecas = pedido({ codigo: 'SIM-1', simulacao: true, podeAprovar: false,
       itens: [{ codigo: 'P1', suporte: null, endereco: 'Av. X', bairro: null, referencia: null, valor: 1 }] });
     const semPecas = pedido({ codigo: 'VAZIO', podeAprovar: false, itens: [] });
-    const detalhe = { ...campanha([comPecas, semPecas]), podeVerRelatorio: true } as CampaignDetail;
+    // podeVerRelatorio continua false no BFF: o mapa não pode depender dele.
+    const detalhe = { ...campanha([comPecas, semPecas]), podeVerRelatorio: false } as CampaignDetail;
     const fixture = montar({ detail: vi.fn().mockReturnValue(of(detalhe)) });
     const hrefs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
       .filter(a => /ver no mapa/i.test(a.textContent ?? '')).map(a => decodeURIComponent(a.getAttribute('href') ?? ''));
