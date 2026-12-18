@@ -26,8 +26,10 @@ import { AdvertiserAuthService } from '../../core/auth/advertiser-auth.service';
         </section>
       } @else {
         <div>
-          <p class="section-label">{{ resetMode ? 'Criar nova senha' : 'Recuperar acesso' }}</p>
-          <h2>{{ resetMode ? 'Escolha uma nova senha' : 'Redefina sua senha' }}</h2>
+          <!-- VEI-RD-203: Figma mobile — "Voltar ao login" acima do título e "Esqueceu a senha?". -->
+          @if (!resetMode) { <a class="back-link" routerLink="/login">← Voltar ao login</a> }
+          @else { <p class="section-label">Criar nova senha</p> }
+          <h2>{{ resetMode ? 'Escolha uma nova senha' : 'Esqueceu a senha?' }}</h2>
           <p class="lead">{{ resetMode ? 'Use uma senha com pelo menos 8 caracteres.' : 'Informe seu e-mail. Se houver uma conta, enviaremos as próximas instruções.' }}</p>
         </div>
         <form [formGroup]="form" (ngSubmit)="submit()">
@@ -38,7 +40,7 @@ import { AdvertiserAuthService } from '../../core/auth/advertiser-auth.service';
           @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
           <button class="primary-action" [disabled]="form.invalid || loading()">{{ loading() ? 'Enviando…' : resetMode ? 'Alterar senha' : 'Enviar instruções' }}</button>
         </form>
-        <p class="switch"><a routerLink="/login">Voltar para o acesso</a></p>
+        @if (resetMode) { <p class="switch"><a routerLink="/login">Voltar para o acesso</a></p> }
       }
     </div>
   `,

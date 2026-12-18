@@ -76,4 +76,14 @@ describe('resumo da simulação (VEI-SUP-84)', () => {
     const { el } = montar({ campaignCode: undefined });
     expect(botao(el)).toBeUndefined();
   });
+
+  it('abre no mapa só as peças da simulação, com todos os pedidos dela (VEI-RD-193)', () => {
+    history.replaceState({ order: { orderCode: 'S1', orderCodes: ['S1', 'S2'], campaignCode: 'UMC-5DFE', total: 10, createdAt: '', simulation: true, summarySentTo: 'a@b.com' } }, '');
+    TestBed.configureTestingModule({ imports: [AurumSuccessPage], providers: [provideRouter([]), { provide: CampaignsService, useValue: {} }] });
+    const fixture = TestBed.createComponent(AurumSuccessPage);
+    fixture.detectChanges();
+    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a => a.textContent?.includes('Ver no mapa'));
+    expect(decodeURIComponent(link?.getAttribute('href') ?? '')).toBe('/mapa?campanha=UMC-5DFE&pedido=S1,S2');
+    TestBed.resetTestingModule();
+  });
 });

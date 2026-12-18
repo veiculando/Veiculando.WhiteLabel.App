@@ -48,6 +48,8 @@ export interface CampaignOrderRow {
   itens?: CampaignOrderItem[];
   pecas: number;
   valor: number;
+  /** VEI-RD-196: data da última alteração do pedido (coluna do Figma); aparece quando o BFF mandar. */
+  ultimaAtualizacao?: string | null;
 }
 
 /** GET /api/wl/app/campaigns/{codigo}. */
@@ -57,6 +59,9 @@ export interface CampaignDetail extends CampaignSummary {
   agencia: string | null;
   /** Só desta exibidora; null quando a campanha não tem verba (peer review I1). */
   verbaDisponivel: number | null;
+  /** VEI-RD-196: subtítulos dos cards de valores (Figma); aparecem quando o BFF mandar. */
+  descontoNegociadoPercentual?: number | null;
+  comissaoAgencia?: number | null;
   totalPecas: number;
   pecasConfirmadas: number;
   pecasPendentes: number;
@@ -195,3 +200,57 @@ export interface RepeatResult {
 export function periodosDisponiveis(periodos: RepeatOption[], maximo: number): string[] {
   return periodos.filter(p => p.situacao === 'disponivel').slice(0, maximo).map(p => p.codigo);
 }
+
+/** VEI-RD-69: GET /api/wl/app/campaigns/{codigo}/pedidos/{pedido}. Valores só desta exibidora. */
+export interface OrderDetail {
+  codigo: string;
+  status: string;
+  simulacao: boolean;
+  campanha: { codigo: string; nome: string };
+  anunciante: string;
+  estado: string;
+  cidade: string;
+  periodo: { codigo: string; dataInicio: string; dataFim: string };
+  financeiro: {
+    valorTabela: number;
+    descontoNegociado: number;
+    descontoNegociadoPercentual: number;
+    valorBruto: number;
+    comissaoAgencia: number;
+    comissaoAgenciaPercentual: number;
+    valorLiquidoVeiculacao: number;
+  };
+  execucao: {
+    budget: number;
+    confirmadas: { pecas: number; valor: number };
+    emAberto: { pecas: number; valor: number };
+    publicadas: { pecas: number; valor: number };
+  };
+  itens: OrderDetailItem[];
+}
+
+export interface OrderDetailItem {
+  codigo: string;
+  temFoto: boolean;
+  suporte: string | null;
+  endereco: string;
+  bairro: string | null;
+  periodo: string;
+  status: string;
+  valorTabela: number;
+  desconto: number;
+  descontoPercentual: number;
+  valorBruto: number;
+}
+
+/** Percentual de `parte` em `todo`, 0 quando não há total (evita NaN na barra). */
+export function percentual(parte: number, todo: number): number {
+  return todo > 0 ? Math.round((parte / todo) * 1000) / 10 : 0;
+}
+
+/** GET /api/wl/app/campaigns/{code}/checking (VEI-RD-199): peças desta exibidora com as fotos aprovadas. */
+export interface CheckingPeca {
+  idPedidoItem: number; codigo: string; suporte: string | null; endereco: string | null; bairro: string | null;
+  cidade: string | null; pedido: string; inicio: string; fim: string; fotos: Array<{ id: number; enviadaEm: string }>;
+}
+export interface CampaignChecking { comprovadas: number; total: number; pecas: CheckingPeca[]; }
