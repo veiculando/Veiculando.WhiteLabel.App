@@ -156,3 +156,19 @@ describe('Detalhe da campanha: repetir pedido (VEI-RD-192d)', () => {
     expect(botaoRepetir(com.nativeElement)).toBeDefined();
   });
 });
+
+describe('Detalhe da campanha: ver no mapa (VEI-RD-193)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('liga o Ver no Mapa da campanha e o de cada pedido com peças', () => {
+    const comPecas = pedido({ codigo: 'SIM-1', simulacao: true, podeAprovar: false,
+      itens: [{ codigo: 'P1', suporte: null, endereco: 'Av. X', bairro: null, referencia: null, valor: 1 }] });
+    const semPecas = pedido({ codigo: 'VAZIO', podeAprovar: false, itens: [] });
+    // podeVerRelatorio continua false no BFF: o mapa não pode depender dele.
+    const detalhe = { ...campanha([comPecas, semPecas]), podeVerRelatorio: false } as CampaignDetail;
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of(detalhe)) });
+    const hrefs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')]
+      .filter(a => /ver no mapa/i.test(a.textContent ?? '')).map(a => decodeURIComponent(a.getAttribute('href') ?? ''));
+    expect(hrefs).toEqual(['/mapa?campanha=UMC-5DFE', '/mapa?campanha=UMC-5DFE&pedido=SIM-1']);
+  });
+});
