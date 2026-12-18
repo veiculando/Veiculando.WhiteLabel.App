@@ -5,6 +5,11 @@ import { environment } from '../../../environments/environment';
 import { OrderDetail, OrderDetailItem, mensagensDoServidor, percentual } from './campaign.models';
 import { CampaignsService } from './campaigns.service';
 
+const STATUS_ITEM: Record<string, string> = {
+  Indisponivel: 'Indisponível', Solicitado: 'Solicitado', Reservado: 'Reservado', Confirmado: 'Confirmado',
+  CheckingRecebido: 'Checking recebido', CheckingAprovado: 'Publicado', Simulacao: 'Simulação', SimulacaoAprovado: 'Simulação aprovada',
+};
+
 /**
  * Pedido Detalhe (VEI-RD-69a/b/e, PRD §4.5.4): cabeçalho, os quatro valores em R$, a
  * execução (barra empilhada Confirmadas × Em aberto e medidor separado de Publicadas) e a
@@ -87,7 +92,7 @@ import { CampaignsService } from './campaigns.service';
         </section>
 
         <table class="order__itens">
-          <thead><tr><th>Peça</th><th>Período</th><th class="num">Valor de Tabela</th><th class="num">Desconto</th><th class="num">Valor Bruto</th></tr></thead>
+          <thead><tr><th>Peça</th><th>Período</th><th class="num">Valor de Tabela</th><th class="num">Desconto</th><th class="num">Valor Bruto</th><th>Status</th></tr></thead>
           <tbody>
             @for (item of p.itens; track item.codigo) {
               <tr>
@@ -103,6 +108,7 @@ import { CampaignsService } from './campaigns.service';
                 <td data-label="Valor de Tabela" class="num">{{ item.valorTabela | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
                 <td data-label="Desconto" class="num">{{ item.desconto | currency:'BRL':'symbol':'1.2-2':'pt-BR' }} ({{ item.descontoPercentual | number:'1.0-2':'pt-BR' }}%)</td>
                 <td data-label="Valor Bruto" class="num">{{ item.valorBruto | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+                <td data-label="Status"><span class="badge">{{ statusItem(item.status) }}</span></td>
               </tr>
             }
           </tbody>
@@ -150,6 +156,11 @@ export class OrderDetailPage {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Rótulos do StatusPedidoItemEnum do Core (o BFF manda o nome do enum). */
+  statusItem(status: string): string {
+    return STATUS_ITEM[status] ?? status;
   }
 
   foto(item: OrderDetailItem): string {

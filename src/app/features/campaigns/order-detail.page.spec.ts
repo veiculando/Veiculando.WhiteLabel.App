@@ -72,6 +72,8 @@ describe('Pedido Detalhe (VEI-RD-69)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('.order__itens tbody tr')).toHaveLength(2);
     expect(el.querySelector('.thumb--vazio')?.textContent).toContain('Sem foto');
+    const status = [...el.querySelectorAll('td[data-label="Status"]')].map(td => td.textContent?.trim());
+    expect(status).toEqual(['Confirmado', 'Reservado']);
     (el.querySelector('button.thumb') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelector('.lightbox img')?.getAttribute('src')).toBe('/api/wl/app/inventory/P-1/photo');
