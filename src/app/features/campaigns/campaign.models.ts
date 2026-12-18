@@ -7,7 +7,8 @@ export type CheckingState = 'indisponivel' | 'parcial' | 'concluido';
 export type ClientsProfile = 'agencia' | 'anunciante_direto' | 'carteira';
 
 /** GET /api/wl/app/clients — carteira autorizada da sessão (VEI-RD-67e). */
-export interface AppClient { id: number; nome: string; cnpj: string; }
+/** VEI-RD-194a: logoUrl e campanhasAtivas aparecem no card do gateway (opcionais até o BFF publicar). */
+export interface AppClient { id: number; nome: string; cnpj: string; logoUrl?: string | null; campanhasAtivas?: number; }
 export interface AppClients { perfil: ClientsProfile; podeAdicionarAnunciante: boolean; clientes: AppClient[]; }
 
 /** Item de GET /api/wl/app/campaigns[?clienteId=]. */
