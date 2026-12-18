@@ -108,3 +108,41 @@
   .orders tr:not(.pontos) td:first-child { padding-right: 44px; }
   .orders .cube { display: none; }
 }
+
+/* VEI-RD-203: celular (Figma "MOBILE — 390px", Minhas Campanhas). Cards de valor em uma coluna com
+   borda à esquerda, abas em pílula e cada pedido como linha compacta: código e total em cima,
+   período e status embaixo. */
+@media (max-width: 640px) {
+  .crumbs nav { font-size: 12px; }
+  .hero__meta { font-size: 12px; }
+  .kpis { grid-template-columns: 1fr; gap: 10px; }
+  .kpi { min-height: 0; gap: 2px; padding: 12px 16px; border-left: 4px solid var(--border); background: var(--white); }
+  .kpi:nth-child(2) { border-left-color: var(--gold-accent); }
+  .kpi:nth-child(3) { border-left-color: var(--warning-border); }
+  .kpi__label { color: var(--gold-accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .kpi__label .ico { display: none; }
+  .kpi strong { font-size: 21px; }
+  .kpi small { padding-top: 2px; border-top: 0; }
+  .counters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .counter { gap: 6px; padding: 10px 12px; }
+  .counter p { font-size: 12px; }
+  .counter strong { font-size: 17px; }
+
+  .tabs-line { gap: 6px; padding-bottom: 8px; border-bottom: 0; }
+  .tabs-line button { padding: 9px 16px; border: 0; border-radius: var(--radius-pill); font-size: 13px; }
+  .tabs-line button.is-active { border: 0; background: var(--white); box-shadow: var(--shadow-base); }
+
+  .orders tr:not(.pontos) {
+    display: grid; grid-template-columns: 1fr auto; grid-template-areas: "code total" "periodo periodo" "status acoes";
+    gap: 2px 12px; align-items: center; padding: 12px 14px;
+  }
+  .orders td { padding: 0; }
+  .orders td[data-label]::before { content: none; }
+  .orders td[data-label="Pedido"] { grid-area: code; }
+  .orders td[data-label="Total"] { grid-area: total; justify-content: flex-end; font-size: 15px; }
+  .orders td[data-label="Período"] { grid-area: periodo; color: var(--on-surface); font-size: 12px; }
+  .orders td[data-label="Status"] { grid-area: status; margin-top: 4px; }
+  .orders td[data-label="Peças"], .orders td[data-label="Última atualização"] { display: none; }
+  .orders td.acoes { position: static; grid-area: acoes; justify-self: end; }
+  .orders tr:not(.pontos) td:first-child { padding-right: 0; }
+}
