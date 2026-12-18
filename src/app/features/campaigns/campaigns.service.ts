@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AppClients, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt } from './campaign.models';
+import { AppClients, CampaignChecking, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt, OrderDetail } from './campaign.models';
 
 @Injectable({ providedIn: 'root' })
 export class CampaignsService {
@@ -21,6 +21,11 @@ export class CampaignsService {
 
   detail(codigo: string) {
     return this.http.get<CampaignDetail>(`${this.base}/${encodeURIComponent(codigo)}`);
+  }
+
+  /** VEI-RD-69: Pedido Detalhe. */
+  order(codigo: string, pedido: string) {
+    return this.http.get<OrderDetail>(`${this.base}/${encodeURIComponent(codigo)}/pedidos/${encodeURIComponent(pedido)}`);
   }
 
   /** VEI-SUP-60: aprova o pedido confirmado pela exibidora; o BFF gera o PI. */
@@ -77,6 +82,19 @@ export class CampaignsService {
   }
 
   /** VEI-SUP-84: resumo da simulação (pontos, fotos e valores), o mesmo PDF do e-mail. */
+  /** VEI-RD-199: checking da campanha (só fotos aprovadas desta exibidora), foto e PDF. */
+  checking(codigo: string) {
+    return this.http.get<CampaignChecking>(`${this.base}/${encodeURIComponent(codigo)}/checking`);
+  }
+
+  checkingPhoto(codigo: string, fotoId: number) {
+    return this.http.get(`${this.base}/${encodeURIComponent(codigo)}/checking/fotos/${fotoId}`, { responseType: 'blob' });
+  }
+
+  checkingPdf(codigo: string) {
+    return this.http.get(`${this.base}/${encodeURIComponent(codigo)}/checking/pdf`, { responseType: 'blob' });
+  }
+
   summaryPdf(codigo: string, pedidos: string[]) {
     return this.http.get(`${this.base}/${encodeURIComponent(codigo)}/resumo/pdf`,
       { params: new HttpParams().set('pedidos', pedidos.join(',')), responseType: 'blob' });
