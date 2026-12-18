@@ -195,3 +195,50 @@ export interface RepeatResult {
 export function periodosDisponiveis(periodos: RepeatOption[], maximo: number): string[] {
   return periodos.filter(p => p.situacao === 'disponivel').slice(0, maximo).map(p => p.codigo);
 }
+
+/** VEI-RD-69: GET /api/wl/app/campaigns/{codigo}/pedidos/{pedido}. Valores só desta exibidora. */
+export interface OrderDetail {
+  codigo: string;
+  status: string;
+  simulacao: boolean;
+  campanha: { codigo: string; nome: string };
+  anunciante: string;
+  estado: string;
+  cidade: string;
+  periodo: { codigo: string; dataInicio: string; dataFim: string };
+  financeiro: {
+    valorTabela: number;
+    descontoNegociado: number;
+    descontoNegociadoPercentual: number;
+    valorBruto: number;
+    comissaoAgencia: number;
+    comissaoAgenciaPercentual: number;
+    valorLiquidoVeiculacao: number;
+  };
+  execucao: {
+    budget: number;
+    confirmadas: { pecas: number; valor: number };
+    emAberto: { pecas: number; valor: number };
+    publicadas: { pecas: number; valor: number };
+  };
+  itens: OrderDetailItem[];
+}
+
+export interface OrderDetailItem {
+  codigo: string;
+  temFoto: boolean;
+  suporte: string | null;
+  endereco: string;
+  bairro: string | null;
+  periodo: string;
+  status: string;
+  valorTabela: number;
+  desconto: number;
+  descontoPercentual: number;
+  valorBruto: number;
+}
+
+/** Percentual de `parte` em `todo`, 0 quando não há total (evita NaN na barra). */
+export function percentual(parte: number, todo: number): number {
+  return todo > 0 ? Math.round((parte / todo) * 1000) / 10 : 0;
+}
