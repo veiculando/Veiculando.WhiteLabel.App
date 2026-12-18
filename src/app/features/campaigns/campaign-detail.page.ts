@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CAMPAIGN_STATUS_LABEL, CampaignDetail, CampaignOrderItem, CampaignOrderRow, CampaignStatus, mensagensDoServidor } from './campaign.models';
 import { CampaignFormComponent } from './campaign-form.component';
 import { CampaignArtComponent } from './campaign-art.component';
+import { CampaignCheckingComponent } from './campaign-checking.component';
 import { CampaignProductionComponent } from './campaign-production.component';
 import { CampaignRepeatComponent } from './campaign-repeat.component';
 import { CampaignsService } from './campaigns.service';
@@ -54,7 +55,7 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
 /** VEI-RD-45b/c/d/g e VEI-RD-196: detalhe da campanha no visual do Figma. Valores e permissões vêm prontos do BFF. */
 @Component({
   selector: 'app-campaign-detail',
-  imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent, CampaignRepeatComponent],
+  imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent, CampaignRepeatComponent, CampaignCheckingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./campaigns.scss', './campaign-detail.scss'],
   template: `
@@ -213,13 +214,7 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
           }
           @case ('Arte Final') { <app-campaign-art [codigo]="item.codigo" /> }
           @case ('Produção') { <app-campaign-production [codigo]="item.codigo" /> }
-          @case ('Checking') {
-            @switch (item.checking.estado) {
-              @case ('indisponivel') { <p class="empty">O checking fica disponível quando a campanha entra em exibição.</p> }
-              @case ('parcial') { <p>Campanha em checking.</p> <button type="button" disabled>Ver Checking</button> }
-              @case ('concluido') { <p>Campanha veiculada.</p> <button type="button" disabled>Baixar PDF</button> }
-            }
-          }
+          @case ('Checking') { <app-campaign-checking [codigo]="item.codigo" [estado]="item.checking.estado" /> }
           @case ('Financeiro') { <p class="empty">Documentos Financeiros</p> }
         }
         @if (repetindo(); as pedidoRepetir) {

@@ -247,3 +247,10 @@ export interface OrderDetailItem {
 export function percentual(parte: number, todo: number): number {
   return todo > 0 ? Math.round((parte / todo) * 1000) / 10 : 0;
 }
+
+/** GET /api/wl/app/campaigns/{code}/checking (VEI-RD-199): peças desta exibidora com as fotos aprovadas. */
+export interface CheckingPeca {
+  idPedidoItem: number; codigo: string; suporte: string | null; endereco: string | null; bairro: string | null;
+  cidade: string | null; pedido: string; inicio: string; fim: string; fotos: Array<{ id: number; enviadaEm: string }>;
+}
+export interface CampaignChecking { comprovadas: number; total: number; pecas: CheckingPeca[]; }
