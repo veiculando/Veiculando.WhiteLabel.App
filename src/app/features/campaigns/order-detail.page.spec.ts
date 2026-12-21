@@ -67,6 +67,13 @@ describe('Pedido Detalhe (VEI-RD-69)', () => {
     expect(el.querySelector('.execucao__publicadas')?.textContent).toContain('0 de 2 peças');
   });
 
+  it('calcula o percentual de publicadas pelas peças, não pelo valor', () => {
+    const execucao = { budget: 8000, confirmadas: { pecas: 1, valor: 6000 }, emAberto: { pecas: 1, valor: 2000 }, publicadas: { pecas: 1, valor: 6000 } };
+    const el = montar(vi.fn(() => of(detalhe({ execucao })))).nativeElement as HTMLElement;
+    expect((el.querySelector('meter') as HTMLMeterElement).value).toBe(50);
+    expect(el.querySelector('.execucao__publicadas')?.textContent).toContain('1 de 2 peças (50%)');
+  });
+
   it('lista os itens, amplia a foto e mostra "Sem foto" quando não há', () => {
     const fixture = montar(vi.fn(() => of(detalhe())));
     const el = fixture.nativeElement as HTMLElement;
