@@ -201,7 +201,7 @@ describe('Detalhe da campanha: visual do Figma (VEI-RD-196)', () => {
     expect(valorSimulacoes(detalhe.pedidos)).toBe(3100);
     const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(detalhe)) }).nativeElement;
     const kpis = el.querySelector('.kpis')!.textContent ?? '';
-    expect(kpis).toMatch(/Simulações: R\$\s?3\.100/);
+    expect(kpis).toMatch(/Simulações: R\$\s?3\.100,00/);
     expect(kpis).not.toContain('Desc. Negociado');
     expect(kpis).not.toContain('Comissão de Agência');
     expect(el.textContent).not.toContain('Última atualização');
@@ -215,6 +215,14 @@ describe('Detalhe da campanha: visual do Figma (VEI-RD-196)', () => {
     expect(el.textContent).toMatch(/Comissão de Agência: R\$\s?10\.840/);
     expect(el.textContent).toContain('Última atualização');
     expect(el.textContent).toContain('20 jul. 2026');
+  });
+
+  it('mostra valores em reais sempre com duas casas (VEI-RD-196e)', () => {
+    const detalhe = { ...campanha([pedido({ valor: 125767.6, podeAprovar: false })]), pedidosPendentes: 125767.6, budgetTotal: 10000 } as CampaignDetail;
+    const texto = (montar({ detail: vi.fn().mockReturnValue(of(detalhe)) }).nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toMatch(/R\$\s?125\.767,60/);
+    expect(texto).toMatch(/R\$\s?10\.000,00/);
+    expect(texto).not.toMatch(/125\.767,6(?!0)/);
   });
 
   it('abre e fecha o menu de ações do pedido', () => {
