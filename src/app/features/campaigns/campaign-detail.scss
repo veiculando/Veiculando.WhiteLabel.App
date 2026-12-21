@@ -146,3 +146,4 @@
   .orders td.acoes { position: static; grid-area: acoes; justify-self: end; }
   .orders tr:not(.pontos) td:first-child { padding-right: 0; }
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

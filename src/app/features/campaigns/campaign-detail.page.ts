@@ -57,7 +57,7 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
   selector: 'app-campaign-detail',
   imports: [RouterLink, CurrencyPipe, DecimalPipe, DatePipe, CampaignFormComponent, CampaignProductionComponent, CampaignArtComponent, CampaignRepeatComponent, CampaignCheckingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['./campaigns.scss', './campaign-detail.scss'],
+  styleUrls: ['./campaigns.scss', './campaign-repeat.scss', './campaign-detail.scss'],
   template: `
     <article class="detail">
       <div class="crumbs">
@@ -128,6 +128,9 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
           @case ('Pedidos') {
             <div class="section-head">
               <div><span class="eyebrow">Pedidos por localidade</span><h2>Listagem de Pedidos</h2></div>
+              @if (item.podeRepetirPedido && item.pedidos.length) {
+                <button type="button" class="primary" (click)="abrirEscolha()">Repetir pedidos</button>
+              }
             </div>
             @if (aviso()) { <p class="campaigns__ok" role="status">{{ aviso() }}</p> }
             @if (erroAprovar()) { <p class="campaigns__error" role="alert">{{ erroAprovar() }}</p> }
@@ -175,7 +178,7 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
                                     </button>
                                   }
                                   @if (item.podeRepetirPedido) {
-                                    <button type="button" role="menuitem" (click)="menu.set(null); repetindo.set(row.codigo)">Repetir em outros períodos</button>
+                                    <button type="button" role="menuitem" (click)="menu.set(null); fila.set([row.codigo]); filaTotal.set(1); repetindo.set(row.codigo)">Repetir em outros períodos</button>
                                   }
                                   @if (row.simulacao) { <button type="button" role="menuitem" disabled>Excluir simulação</button> }
                                 </div>
@@ -217,8 +220,45 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
           @case ('Checking') { <app-campaign-checking [codigo]="item.codigo" [estado]="item.checking.estado" /> }
           @case ('Financeiro') { <p class="empty">Documentos Financeiros</p> }
         }
+        @if (escolhendo()) {
+          <div class="modal-backdrop" (click)="escolhendo.set(false)"></div>
+          <section class="modal repeat" role="dialog" aria-modal="true" aria-label="Escolher pedidos para repetir">
+            <header>
+              <h2>Repetir pedidos</h2>
+              <button type="button" class="ghost" aria-label="Fechar" (click)="escolhendo.set(false)">✕</button>
+            </header>
+            <p>Escolha os pedidos. Em seguida, você escolhe os períodos de cada um.</p>
+            <div class="repeat__acoes">
+              <button type="button" class="ghost" (click)="escolhidos.set(codigosPedidos())">Marcar todos</button>
+              <button type="button" class="ghost" (click)="escolhidos.set([])">Limpar</button>
+              <span>{{ escolhidos().length }} de {{ item.pedidos.length }}</span>
+            </div>
+            <ul class="repeat__lista">
+              @for (row of item.pedidos; track row.codigo) {
+                <li class="repeat__item">
+                  <label>
+                    <input type="checkbox" [checked]="escolhidos().includes(row.codigo)" (change)="alternarEscolha(row.codigo)"
+                           [attr.aria-label]="'Pedido ' + row.codigo" />
+                    <span>
+                      <strong>#{{ row.codigo }}</strong>
+                      <small>{{ row.cidade }}/{{ row.estado }} · {{ row.periodo.dataInicio | date:'dd/MM/yyyy':'UTC' }} – {{ row.periodo.dataFim | date:'dd/MM/yyyy':'UTC' }}</small>
+                    </span>
+                  </label>
+                  <strong>{{ row.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+                </li>
+              }
+            </ul>
+            <footer>
+              <button type="button" (click)="escolhendo.set(false)">Cancelar</button>
+              <button type="button" class="primary" [disabled]="!escolhidos().length" (click)="repetirEscolhidos()">Continuar</button>
+            </footer>
+          </section>
+        }
         @if (repetindo(); as pedidoRepetir) {
-          <app-campaign-repeat [campanha]="item.codigo" [pedido]="pedidoRepetir" (closed)="repetindo.set(null); $event && carregar()" />
+          @if (fila().length > 1) { <p class="sr-only" role="status">Pedido {{ filaPos() }} de {{ filaTotal() }}</p> }
+          @for (k of [pedidoRepetir]; track k) {
+            <app-campaign-repeat [campanha]="item.codigo" [pedido]="pedidoRepetir" (closed)="fecharRepeticao($event)" />
+          }
         }
         @if (editOpen()) {
           <app-campaign-form [campaign]="item" (closed)="editOpen.set(false)" (saved)="editOpen.set(false); carregar()" />
@@ -239,6 +279,13 @@ export class CampaignDetailPage {
   readonly baixandoPi = signal<string | null>(null);
   /** VEI-RD-192d: pedido com a janela "Repetir em outros períodos" aberta. */
   readonly repetindo = signal<string | null>(null);
+  /** VEI-RD-196f: escolha dos pedidos no botão "Repetir pedidos" e a fila que abre um por vez. */
+  readonly escolhendo = signal(false);
+  readonly escolhidos = signal<string[]>([]);
+  readonly fila = signal<string[]>([]);
+  readonly filaTotal = signal(0);
+  readonly filaPos = () => this.filaTotal() - this.fila().length + 1;
+  private criouPedido = false;
   /** VEI-RD-196: pedido com o menu ⋮ aberto. */
   readonly menu = signal<string | null>(null);
   readonly aviso = signal('');
@@ -325,5 +372,36 @@ export class CampaignDetailPage {
         this.loading.set(false);
       },
     });
+  }
+
+  codigosPedidos() { return (this.campaign()?.pedidos ?? []).map(p => p.codigo); }
+
+  abrirEscolha() { this.escolhidos.set([]); this.escolhendo.set(true); }
+
+  alternarEscolha(codigo: string) {
+    this.escolhidos.update(s => s.includes(codigo) ? s.filter(c => c !== codigo) : [...s, codigo]);
+  }
+
+  /** Os escolhidos entram na ordem da lista e abrem a janela de repetição um depois do outro. */
+  repetirEscolhidos() {
+    const fila = this.codigosPedidos().filter(c => this.escolhidos().includes(c));
+    if (!fila.length) return;
+    this.escolhendo.set(false);
+    this.criouPedido = false;
+    this.fila.set(fila);
+    this.filaTotal.set(fila.length);
+    this.repetindo.set(fila[0]);
+  }
+
+  fecharRepeticao(criou: boolean) {
+    this.criouPedido ||= criou;
+    const resto = this.fila().slice(1);
+    this.fila.set(resto);
+    this.repetindo.set(resto[0] ?? null);
+    if (!resto.length) {
+      this.filaTotal.set(0);
+      if (this.criouPedido) this.carregar();
+      this.criouPedido = false;
+    }
   }
 }
