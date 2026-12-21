@@ -157,6 +157,59 @@ describe('Detalhe da campanha: repetir pedido (VEI-RD-192d)', () => {
   });
 });
 
+describe('Detalhe da campanha: Repetir pedidos com escolha (VEI-RD-196f)', () => {
+  afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
+  const botao = (el: HTMLElement, texto: string) =>
+    [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === texto) as HTMLButtonElement | undefined;
+  const pedidos = [pedido({ codigo: 'A-1' }), pedido({ codigo: 'B-2' }), pedido({ codigo: 'C-3' })];
+  const repeatOptions = vi.fn().mockReturnValue(of({ campanha: 'UMC-5DFE', pedido: '', dataFimCampanha: '2026-12-13', pecas: [], maximoPeriodos: 26, periodos: [] }));
+
+  function abrir() {
+    const fixture = montar({ detail: vi.fn().mockReturnValue(of({ ...campanha(pedidos), podeRepetirPedido: true })), repeatOptions });
+    const el: HTMLElement = fixture.nativeElement;
+    botao(el, 'Repetir pedidos')!.click();
+    fixture.detectChanges();
+    return { fixture, el };
+  }
+
+  it('sem permissão do BFF, não mostra o botão', () => {
+    const el: HTMLElement = montar({ detail: vi.fn().mockReturnValue(of(campanha(pedidos))) }).nativeElement;
+    expect(botao(el, 'Repetir pedidos')).toBeUndefined();
+  });
+
+  it('sem pedido escolhido, Continuar fica desabilitado', () => {
+    const { el } = abrir();
+    expect(el.querySelectorAll('[aria-label="Escolher pedidos para repetir"] input[type=checkbox]').length).toBe(3);
+    expect(botao(el, 'Continuar')!.disabled).toBe(true);
+  });
+
+  it('abre a repetição só dos escolhidos, um depois do outro', () => {
+    const { fixture, el } = abrir();
+    const page = fixture.componentInstance;
+    (el.querySelector('[aria-label="Pedido C-3"]') as HTMLInputElement).click();
+    (el.querySelector('[aria-label="Pedido A-1"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    botao(el, 'Continuar')!.click();
+    fixture.detectChanges();
+
+    expect(page.repetindo()).toBe('A-1');
+    expect(el.querySelector('[aria-label="Escolher pedidos para repetir"]')).toBeNull();
+    page.fecharRepeticao(false);
+    fixture.detectChanges();
+    expect(page.repetindo()).toBe('C-3');
+    page.fecharRepeticao(false);
+    expect(page.repetindo()).toBeNull();
+    expect(repeatOptions.mock.calls.map(c => c[1])).toEqual(['A-1', 'C-3']);
+  });
+
+  it('Marcar todos escolhe todos os pedidos', () => {
+    const { fixture, el } = abrir();
+    botao(el, 'Marcar todos')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.escolhidos()).toEqual(['A-1', 'B-2', 'C-3']);
+  });
+});
+
 describe('Detalhe da campanha: ver no mapa (VEI-RD-193)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
