@@ -40,6 +40,7 @@ export const routes: Routes = [
         { path: 'mapa', children: [] },
         { path: 'checkout', loadComponent: () => import('./features/checkout/aurum-checkout.page').then(m => m.AurumCheckoutPage) },
       ] },
+      { path: 'anunciante/campanhas/campanha/:codigo/pedido/:pedido', canActivate: [authGuard], loadComponent: () => import('./features/campaigns/order-detail.page').then(m => m.OrderDetailPage) },
       { path: 'anunciante/campanhas/campanha/:codigo', canActivate: [authGuard], loadComponent: () => import('./features/campaigns/campaign-detail.page').then(m => m.CampaignDetailPage) },
     ],
   },
