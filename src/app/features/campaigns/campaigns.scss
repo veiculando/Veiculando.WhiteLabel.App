@@ -11,6 +11,8 @@ button { font: inherit; cursor: pointer; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .primary, .modal [type=submit] { background: var(--charcoal); color: var(--white); border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; }
 .ghost, .modal footer [type=button], .detail__actions button:not(.primary), .chips button, .toggle button, .tabs button { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
+.modal footer .primary { background: var(--charcoal); color: var(--white); border: 0; }
+.modal footer .primary:disabled { opacity: .5; }
 button.is-active { font-weight: 700; border-color: var(--charcoal); }
 input, select { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; }
 .advertiser { background: var(--white); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
