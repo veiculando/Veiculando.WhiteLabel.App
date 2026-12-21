@@ -6,6 +6,7 @@ import { KycStatus } from '../../core/api/app-api.models';
 import { KycService } from '../../core/kyc/kyc.service';
 import { CartService } from '../../core/cart/cart.service';
 import { AdvertiserAuthService } from '../../core/auth/advertiser-auth.service';
+import { UploadPoliticaService } from '../../core/uploads/upload-politica.service';
 
 type StepState = 'done' | 'active' | 'attention' | 'upcoming';
 
@@ -50,9 +51,9 @@ export function kycStepState(status: KycStatus, index: number): StepState {
       }@else if(showDocumentForm()){
         <div class="kyc-documents">
           <h3>Documentos para análise</h3>
-          <p>{{status()==='adjustments_required' ? 'Se precisar, substitua os documentos solicitados. Para voltar à fila de análise, corrija e reenvie também os dados cadastrais.' : 'Selecione os arquivos e confira a lista antes de enviar.'}} PDF, JPG ou PNG, até 10 MB cada.</p>
+          <p>{{status()==='adjustments_required' ? 'Se precisar, substitua os documentos solicitados. Para voltar à fila de análise, corrija e reenvie também os dados cadastrais.' : 'Selecione os arquivos e confira a lista antes de enviar.'}} {{ politica.ajuda('documento') }} cada.</p>
           @for(item of documentTypes;track item.type){
-            <label>{{item.label}} <input #fileInput type="file" accept="application/pdf,image/jpeg,image/png" (change)="selectDocument(item.type,$event)" [disabled]="uploading()" /></label>
+            <label>{{item.label}} <input #fileInput type="file" [accept]="politica.aceita('documento')" (change)="selectDocument(item.type,$event)" [disabled]="uploading()" /></label>
             @if(selectedFile(item.type); as file){<div class="selected-file"><span>{{file.name}} · {{fileSize(file)}}</span><button type="button" (click)="removeDocument(item.type,fileInput)" [disabled]="uploading()" [attr.aria-label]="'Remover '+item.label">Remover</button></div>}
             @else if(hasDocument(item.type)){<small class="document-received">Documento já recebido</small>}
           }
@@ -74,6 +75,7 @@ export function kycStepState(status: KycStatus, index: number): StepState {
   styles: [`.kyc-documents,.kyc-state-card{display:grid;gap:12px;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--white)}.kyc-documents h3,.kyc-documents p,.kyc-state-card h3,.kyc-state-card p{margin:0}.kyc-state-card h3{font-family:var(--font-display);color:var(--primary-color);font-size:1.25rem}.kyc-state-card.attention{border-color:var(--secondary-color);background:var(--paper-bg)}.kyc-state-card.success{border-color:var(--success);background:var(--success-bg)}.kyc-documents input{width:100%;font-size:.8rem}.document-received,.upload-success{color:var(--success);font-weight:700}.selected-file{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;background:var(--paper-bg);font-size:.8rem;overflow-wrap:anywhere}.selected-file button,.status-refresh{border:0;background:none;color:var(--primary-color);font:inherit;font-weight:700;cursor:pointer}.status-refresh{justify-self:start;padding:0}.upload-error{color:var(--primary-color)}`],
 })
 export class KycStatusPage {
+  readonly politica = inject(UploadPoliticaService);
   private readonly kyc = inject(KycService);
   readonly cart = inject(CartService);
   private readonly auth = inject(AdvertiserAuthService);
@@ -135,8 +137,9 @@ export class KycStatusPage {
     const file = input.files?.[0];
     this.uploadMessage.set(''); this.uploadError.set('');
     if (!file) { this.selected.update(current => { const next = { ...current }; delete next[type]; return next; }); return; }
-    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) {
-      this.uploadError.set('Escolha um PDF, JPG ou PNG válido de até 10 MB.');
+    const invalido = this.politica.validar('documento', file); // VEI-RD-156e
+    if (invalido) {
+      this.uploadError.set(invalido);
       input.value = '';
       this.selected.update(current => { const next = { ...current }; delete next[type]; return next; });
       return;

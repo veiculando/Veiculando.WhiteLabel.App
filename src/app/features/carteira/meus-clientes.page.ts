@@ -7,6 +7,7 @@ import { concatMap, from, last } from 'rxjs';
 import {
   CadastroCliente, CarteiraDocumentoTipo, CarteiraItem, CarteiraService, statusCarteira,
 } from '../../core/carteira/carteira.service';
+import { UploadPoliticaService } from '../../core/uploads/upload-politica.service';
 import { CepService } from '../../core/forms/cep.service';
 import { exactDigits, formatBrazilianPhone, formatCep, formatCnpj, formatCpf, onlyDigits } from '../../core/forms/brazilian-fields';
 
@@ -110,7 +111,7 @@ export const editavel = (item: CarteiraItem) => item.status === 'Rascunho' || it
               @for (doc of documentosDe(item); track doc.tipo) {
                 <label class="doc">{{ doc.rotulo }}
                   <span>{{ anexado(item, doc.tipo) ?? 'Nenhum arquivo' }}</span>
-                  <input type="file" accept="application/pdf,image/png,image/jpeg" (change)="escolher(item.id, doc.tipo, $event)" />
+                  <input type="file" [accept]="politica.aceita('documento')" [title]="politica.ajuda('documento')" (change)="escolher(item.id, doc.tipo, $event)" />
                 </label>
               }
             </div>
@@ -131,6 +132,7 @@ export const editavel = (item: CarteiraItem) => item.status === 'Rascunho' || it
   `,
 })
 export class MeusClientesPage implements OnInit {
+  readonly politica = inject(UploadPoliticaService);
   private readonly service = inject(CarteiraService);
   private readonly cepService = inject(CepService);
   private readonly fb = inject(FormBuilder);
@@ -240,7 +242,8 @@ export class MeusClientesPage implements OnInit {
   escolher(id: string, tipo: CarteiraDocumentoTipo, evento: Event): void {
     const arquivo = (evento.target as HTMLInputElement).files?.[0];
     if (!arquivo) return;
-    if (arquivo.size > 10 * 1024 * 1024) { this.erro.set('O arquivo passa de 10 MB.'); return; }
+    const invalido = this.politica.validar('documento', arquivo); // VEI-RD-156e
+    if (invalido) { this.erro.set(invalido); (evento.target as HTMLInputElement).value = ''; return; }
     this.escolhidos.update(m => ({ ...m, [id]: { ...m[id], [tipo]: arquivo } }));
   }
 
