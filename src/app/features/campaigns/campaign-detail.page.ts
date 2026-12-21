@@ -97,16 +97,16 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
           </header>
           <div class="kpis" aria-label="Valores da campanha nesta exibidora">
             <p class="kpi"><span class="kpi__label"><i class="ico ico--vinho" aria-hidden="true">$</i>Budget Total</span>
-              <strong>{{ item.budgetTotal | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
+              <strong>{{ item.budgetTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
               @if (item.descontoNegociadoPercentual != null) { <small>Desc. Negociado: {{ item.descontoNegociadoPercentual | number:'1.0-2':'pt-BR' }}%</small> }</p>
             <p class="kpi"><span class="kpi__label"><i class="ico ico--verde" aria-hidden="true">✓</i>Pedidos Confirmados</span>
-              <strong>{{ item.pedidosConfirmados | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
-              @if (item.comissaoAgencia != null) { <small>Comissão de Agência: {{ item.comissaoAgencia | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</small> }</p>
+              <strong>{{ item.pedidosConfirmados | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+              @if (item.comissaoAgencia != null) { <small>Comissão de Agência: {{ item.comissaoAgencia | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</small> }</p>
             <p class="kpi"><span class="kpi__label"><i class="ico ico--dourado" aria-hidden="true">◷</i>Pedidos Pendentes</span>
-              <strong>{{ item.pedidosPendentes | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong>
-              @if (simulacoes(item); as valor) { <small>Simulações: {{ valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</small> }</p>
+              <strong>{{ item.pedidosPendentes | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+              @if (simulacoes(item); as valor) { <small>Simulações: {{ valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</small> }</p>
             <p class="kpi" title="Verba menos os pedidos confirmados e pendentes nesta exibidora"><span class="kpi__label"><i class="ico ico--dourado" aria-hidden="true">▥</i>Verba Disponível</span>
-              <strong>{{ item.verbaDisponivel === null ? '—' : (item.verbaDisponivel | currency:'BRL':'symbol':'1.0-2':'pt-BR') }}</strong></p>
+              <strong>{{ item.verbaDisponivel === null ? '—' : (item.verbaDisponivel | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</strong></p>
           </div>
           <div class="counters">
             @for (counter of counters(item); track counter.label) {
@@ -135,13 +135,13 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
               <details class="uf" open>
                 <summary>
                   <span class="chev" aria-hidden="true"></span><span class="uf__sigla">{{ estado.estado }}</span><span class="uf__nome">{{ estado.nome }}</span>
-                  <span class="uf__total">Peças: {{ estado.pecas | number:'1.0-0':'pt-BR' }} <strong>{{ estado.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong></span>
+                  <span class="uf__total">Peças: {{ estado.pecas | number:'1.0-0':'pt-BR' }} <strong>{{ estado.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></span>
                 </summary>
                 @for (cidade of estado.cidades; track cidade.cidade) {
                   <details class="city" open>
                     <summary>
                       <span class="chev" aria-hidden="true"></span><span class="pin" aria-hidden="true">⌖</span>{{ cidade.cidade }}
-                      <span class="city__total">· Peças: {{ cidade.pecas | number:'1.0-0':'pt-BR' }} · <strong>{{ cidade.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</strong></span>
+                      <span class="city__total">· Peças: {{ cidade.pecas | number:'1.0-0':'pt-BR' }} · <strong>{{ cidade.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></span>
                     </summary>
                     <table class="orders">
                       <thead><tr><th>Pedido</th><th>Período</th>@if (temAtualizacao()) {<th>Última atualização</th>}<th>Peças</th><th>Total</th><th>Status</th><th class="acoes">Ações</th></tr></thead>
@@ -152,7 +152,7 @@ export const valorSimulacoes = (rows: CampaignOrderRow[]) => rows.filter(row => 
                             <td data-label="Período">{{ row.periodo.dataInicio | date:'dd MMM':'':'pt-BR' }} — {{ row.periodo.dataFim | date:'dd MMM':'':'pt-BR' }}</td>
                             @if (temAtualizacao()) { <td data-label="Última atualização">{{ row.ultimaAtualizacao ? (row.ultimaAtualizacao | date:'dd MMM yyyy':'':'pt-BR') : '—' }}</td> }
                             <td data-label="Peças"><span class="cube" aria-hidden="true">⬡</span> {{ row.pecas | number:'1.0-0':'pt-BR' }}</td>
-                            <td data-label="Total" class="money-cell">{{ row.valor | currency:'BRL':'symbol':'1.0-2':'pt-BR' }}</td>
+                            <td data-label="Total" class="money-cell">{{ row.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
                             <td data-label="Status"><span [class]="'pill pill--' + tom(row.status)">{{ row.status }}</span></td>
                             <td class="acoes">
                               <div class="menu">
