@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AppClients, CampaignChecking, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt, OrderDetail } from './campaign.models';
+import { AnuncianteDetalhe, AppClients, CampaignChecking, CampaignDetail, RepeatOptions, RepeatQuotes, RepeatResult, CampaignInput, CampaignSummary, ProductionFilter, ProductionRow, ArtMotivo, ArtLayout, CampaignArt, OrderDetail } from './campaign.models';
 
 @Injectable({ providedIn: 'root' })
 export class CampaignsService {
@@ -11,6 +11,11 @@ export class CampaignsService {
   /** Carteira autorizada da sessão; o mesmo conjunto que filtra as campanhas. */
   clients() {
     return this.http.get<AppClients>(`${environment.bffUrl}/app/clients`);
+  }
+
+  /** VEI-RD-195: Detalhes do Anunciante; 404 fora da carteira vigente. */
+  client(id: number) {
+    return this.http.get<AnuncianteDetalhe>(`${environment.bffUrl}/app/clients/${id}`);
   }
 
   /** O cliente escolhido no gateway vai ao servidor; o front nunca filtra por nome/CNPJ. */
