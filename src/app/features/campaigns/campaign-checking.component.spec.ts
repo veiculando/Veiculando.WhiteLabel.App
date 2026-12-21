@@ -1,9 +1,9 @@
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CampaignChecking, CheckingState } from './campaign.models';
-import { CampaignCheckingComponent } from './campaign-checking.component';
+import { CampaignCheckingComponent, PECAS_POR_VEZ } from './campaign-checking.component';
 import { CampaignsService } from './campaigns.service';
 
 registerLocaleData(localePt, 'pt-BR');
@@ -56,6 +56,32 @@ describe('aba Checking (VEI-RD-199)', () => {
     botao(el, 'Ocultar checking')!.click(); fixture.detectChanges();
     botao(el, 'Ver checking')!.click(); fixture.detectChanges();
     expect(checking).toHaveBeenCalledTimes(1);
+  });
+
+  it('campanha grande: baixa 4 fotos por vez e só das peças visíveis', () => {
+    const total = PECAS_POR_VEZ + 5;
+    const pecas = Array.from({ length: total }, (_, i) => ({ ...dados.pecas[0], idPedidoItem: i, codigo: `P${i}`, fotos: [{ id: i, enviadaEm: '2026-07-02T12:00:00Z' }] }));
+    const respostas: Subject<Blob>[] = [];
+    const checkingPhoto = vi.fn(() => { const r = new Subject<Blob>(); respostas.push(r); return r; });
+    const { el, fixture } = montar('concluido', { checking: vi.fn().mockReturnValue(of({ comprovadas: total, total, pecas })), checkingPhoto });
+    const responder = (i: number) => { respostas[i].next(new Blob(['x'])); respostas[i].complete(); };
+
+    botao(el, 'Ver checking')!.click(); fixture.detectChanges();
+    expect(el.querySelectorAll('.chk__pecas > li')).toHaveLength(PECAS_POR_VEZ);
+    expect(checkingPhoto).toHaveBeenCalledTimes(4);
+    responder(0);
+    expect(checkingPhoto).toHaveBeenCalledTimes(5);
+    respostas[1].error(new Error('falhou')); fixture.detectChanges();
+    expect(checkingPhoto).toHaveBeenCalledTimes(6);
+    expect(el.textContent).toContain('Foto indisponível');
+    for (let i = 2; i < PECAS_POR_VEZ; i++) responder(i);
+    expect(checkingPhoto).toHaveBeenCalledTimes(PECAS_POR_VEZ);
+
+    botao(el, 'Mostrar mais peças')!.click(); fixture.detectChanges();
+    expect(el.querySelectorAll('.chk__pecas > li')).toHaveLength(total);
+    expect(botao(el, 'Mostrar mais peças')).toBeUndefined();
+    for (let i = PECAS_POR_VEZ; i < total; i++) responder(i);
+    expect(checkingPhoto).toHaveBeenCalledTimes(total);
   });
 
   it('baixa o PDF e mostra o erro do servidor quando falha', () => {

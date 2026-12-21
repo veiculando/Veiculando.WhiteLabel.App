@@ -1,5 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, catchError, map, mergeMap, of } from 'rxjs';
 import { CampaignChecking, CheckingState, mensagensDoServidor } from './campaign.models';
 import { CampaignsService } from './campaigns.service';
 
@@ -8,6 +10,10 @@ const TEXTOS: Record<CheckingState, { titulo: string; texto: string; icone: stri
   parcial: { titulo: 'Checking Parcial', icone: '◷', texto: 'Acompanhe o relatório parcial de checking. A campanha começou a ser veiculada e as comprovações chegam conforme a exibidora publica as fotos.' },
   concluido: { titulo: 'Checking concluído', icone: '✓', texto: 'A campanha foi veiculada. Veja as fotos de comprovação de cada peça ou baixe o relatório.' },
 };
+
+/** Peças mostradas por vez e fotos baixadas ao mesmo tempo: uma campanha grande tem centenas. */
+export const PECAS_POR_VEZ = 20;
+const FOTOS_EM_PARALELO = 4;
 
 /**
  * VEI-RD-199: aba Checking (Figma). Cartão do estado da campanha com "Ver checking" (fotos aprovadas
@@ -37,7 +43,7 @@ const TEXTOS: Record<CheckingState, { titulo: string; texto: string; icone: stri
         @else if (dados(); as d) {
           <p class="chk__resumo"><strong>{{ d.comprovadas }} de {{ d.total }}</strong> {{ d.total === 1 ? 'peça' : 'peças' }} com comprovação publicada.</p>
           <ul class="chk__pecas">
-            @for (p of d.pecas; track p.idPedidoItem) {
+            @for (p of visiveis(); track p.idPedidoItem) {
               <li>
                 <header>
                   <div><strong>{{ p.endereco || 'Endereço não cadastrado' }}</strong>
@@ -56,6 +62,9 @@ const TEXTOS: Record<CheckingState, { titulo: string; texto: string; icone: stri
               </li>
             } @empty { <li class="chk__vazio">Nenhuma peça desta campanha tem checking ainda.</li> }
           </ul>
+          @if (visiveis().length < d.pecas.length) {
+            <button type="button" class="cta" (click)="mostrarMais()">Mostrar mais peças ({{ visiveis().length }} de {{ d.pecas.length }})</button>
+          }
         }
       }
       @if (ampliada(); as url) {
@@ -74,6 +83,9 @@ export class CampaignCheckingComponent implements OnDestroy {
   readonly aberto = signal(false);
   readonly carregando = signal(false);
   readonly dados = signal<CampaignChecking | null>(null);
+  private readonly limite = signal(PECAS_POR_VEZ);
+  readonly visiveis = computed(() => this.dados()?.pecas.slice(0, this.limite()) ?? []);
+  private readonly filaFotos = new Subject<number>();
   readonly urls = signal<Record<number, string>>({});
   readonly falhou = signal(new Set<number>());
   readonly ampliada = signal<string | null>(null);
@@ -83,22 +95,39 @@ export class CampaignCheckingComponent implements OnDestroy {
   readonly linha = (p: { bairro: string | null; cidade: string | null; suporte: string | null; codigo: string }) =>
     [p.bairro, p.cidade, p.suporte, p.codigo].filter(Boolean).join(' · ');
 
+  constructor() {
+    this.filaFotos.pipe(
+      mergeMap(id => this.api.checkingPhoto(this.codigo(), id).pipe(
+        map(blob => ({ id, blob: blob as Blob | null })),
+        catchError(() => of({ id, blob: null })),
+      ), FOTOS_EM_PARALELO),
+      takeUntilDestroyed(),
+    ).subscribe(({ id, blob }) => {
+      if (blob) this.urls.update(atual => ({ ...atual, [id]: URL.createObjectURL(blob) }));
+      else this.falhou.update(atual => new Set(atual).add(id));
+    });
+  }
+
   alternar() {
     this.aberto.update(v => !v);
     if (!this.aberto() || this.dados() || this.carregando()) return;
     this.carregando.set(true);
     this.erro.set('');
     this.api.checking(this.codigo()).subscribe({
-      next: d => { this.dados.set(d); this.carregando.set(false); d.pecas.forEach(p => p.fotos.forEach(f => this.carregarFoto(f.id))); },
+      next: d => { this.dados.set(d); this.carregando.set(false); this.pedirFotos(0); },
       error: err => { this.carregando.set(false); this.aberto.set(false); this.erro.set(mensagensDoServidor(err, 'Não foi possível carregar o checking.')[0]); },
     });
   }
 
-  private carregarFoto(id: number) {
-    this.api.checkingPhoto(this.codigo(), id).subscribe({
-      next: blob => this.urls.update(atual => ({ ...atual, [id]: URL.createObjectURL(blob) })),
-      error: () => this.falhou.update(atual => new Set(atual).add(id)),
-    });
+  mostrarMais() {
+    const inicio = this.visiveis().length;
+    this.limite.update(n => n + PECAS_POR_VEZ);
+    this.pedirFotos(inicio);
+  }
+
+  /** Só as fotos das peças que acabaram de aparecer. */
+  private pedirFotos(inicio: number) {
+    this.visiveis().slice(inicio).forEach(p => p.fotos.forEach(f => this.filaFotos.next(f.id)));
   }
 
   ampliar(id: number) { const url = this.urls()[id]; if (url) this.ampliada.set(url); }
