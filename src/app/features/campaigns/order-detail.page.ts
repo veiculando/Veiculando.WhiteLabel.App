@@ -138,13 +138,15 @@ export class OrderDetailPage {
   readonly semFoto = signal(new Set<string>());
 
   readonly pct = computed(() => {
-    const e = this.pedido()?.execucao;
-    if (!e) return { confirmadas: 0, emAberto: 0, publicadas: 0 };
+    const pedido = this.pedido();
+    if (!pedido) return { confirmadas: 0, emAberto: 0, publicadas: 0 };
+    const e = pedido.execucao;
     const confirmadas = percentual(e.confirmadas.valor, e.budget);
     return {
       confirmadas,
       emAberto: e.budget > 0 ? Math.round((100 - confirmadas) * 10) / 10 : 0,
-      publicadas: percentual(e.publicadas.valor, e.budget),
+      // O texto é "X de Y peças (Z%)": conta peças, não valor.
+      publicadas: percentual(e.publicadas.pecas, pedido.itens.length),
     };
   });
 
